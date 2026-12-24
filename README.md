@@ -106,7 +106,7 @@ Vérifier ensuite depuis le navigateur HTTPS : connexion admin, création d'un c
 Sources et crédits : [MapLibre](https://maplibre.org/), [OpenFreeMap](https://openfreemap.org/), [OpenStreetMap](https://www.openstreetmap.org/copyright), [IGN](https://www.data.gouv.fr/dataservices/api-geoplateforme-geocodage), [Geo API](https://geo.api.gouv.fr/). Le dépôt ne contient pas de licence explicite de réutilisation : la visibilité publique ne constitue pas à elle seule une licence open source.
 
 
-## Application Android (version 1.1.0)
+## Application Android (version 1.2.0)
 
 - [Télécharger l’APK](https://github.com/jasmin-abernathy/carte-terrain/releases) (Android 8.0+).
 - Ouvrir votre instance HTTPS dans le navigateur, cliquer sur **Application Android**, puis copier le code CT1. Dans l’application, coller le code ou saisir directement l’adresse HTTPS. Vérifier le serveur affiché, confirmer et se connecter avec son compte habituel.
@@ -145,6 +145,6 @@ Optional TOTP is offered after sign-in; keep recovery codes. TOTP encryption req
 
 ### Android 1.2 / Offline
 
-La file IndexedDB conserve les formulaires terrain et les notes avec photos (4 Mo maximum par envoi local). Les écritures sont dédupliquées côté serveur. Les suppressions, réglages administratifs et messages restent en ligne. Android permet de choisir des fichiers et d’enregistrer les téléchargements via le système. Les notifications Android sont facultatives, vérifiées périodiquement (15 minutes minimum, selon Android), sans contenu des messages dans le jeton. L’autorisation expire au bout de 30 jours et est révoquée à la déconnexion.
+La file IndexedDB conserve les formulaires terrain et les notes avec photos (4 Mo maximum par envoi local). Les écritures sont dédupliquées côté serveur. Les messages, favoris, mouvements de matériel et documents peuvent aussi être mis en file (documents jusqu’à 8 Mo, selon la limite serveur). Les suppressions et réglages administratifs restent en ligne. Android permet de choisir des fichiers et d’enregistrer les téléchargements via le système. Les notifications Android sont facultatives, vérifiées périodiquement (15 minutes minimum, selon Android), sans contenu des messages dans le jeton. L’autorisation expire au bout de 30 jours et est révoquée à la déconnexion.
 
-IndexedDB stores map forms and photo notes (up to 4 MB per local entry), with server-side duplicate prevention. Deletions, administration and messages remain online. Android uses the system file picker and document export. Optional Android notifications use periodic checks (at least 15 minutes, subject to Android scheduling); read-only tokens expire after 30 days or on sign-out.
+IndexedDB stores map forms and photo notes (up to 4 MB per local entry), with server-side duplicate prevention. Messages, favorites, stock movements and documents can also be queued (documents up to 8 MB, subject to server limits). Deletions and administration remain online. Android uses the system file picker and document export. Optional Android notifications use periodic checks (at least 15 minutes, subject to Android scheduling); read-only tokens expire after 30 days or on sign-out.

@@ -3,6 +3,7 @@ declare(strict_types=1);
 require __DIR__.'/../private/features.php';
 require __DIR__.'/../private/workspace.php';
 require __DIR__.'/../private/sync.php';
+require __DIR__.'/../private/extra_sync.php';
 require __DIR__.'/../private/native_notify.php';
 function post(string $k): string{return is_string($_POST[$k]??null)?trim($_POST[$k]):'';}
 function verify(bool $b):void {if(!$b)throw new RuntimeException('Offline / notifications test failed');}
