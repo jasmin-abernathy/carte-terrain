@@ -29,8 +29,19 @@
     // Style readiness is independent of outstanding tile/GeoJSON source requests.
     let municipalStyleReady=Boolean(map.isStyleLoaded());
     const panelButton=document.getElementById('panels'), panelLegend=document.getElementById('panels-legend');
-    function daysSince(iso){if(!iso)return null;const t=Date.parse(String(iso).slice(0,10)+'T12:00:00');if(Number.isNaN(t))return null;return Math.floor((Date.now()-t)/86400000);}
+    function daysSince(iso){if(!iso)return null;const t=Date.parse(String(iso).slice(0,10)+'T00:00:00Z');if(Number.isNaN(t))return null;const now=new Date();return Math.floor((Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())-t)/86400000);}
     function ageStatus(postedOn){const d=daysSince(postedOn);if(d===null)return 0;return d>=7?2:1;}
+    const panelFilters=document.getElementById('panel-filters');
+    const panelStatusInputs=[...(panelFilters?.querySelectorAll('input[name="panel-status"]')||[])];
+    function applyPanelStatusFilter(){
+      if(!panelStatusInputs.length)return;
+      const selected=panelStatusInputs.filter(input=>input.checked).map(input=>Number(input.value));
+      const filter=selected.length===3?null:selected.length?['in',['get','status'],['literal',selected]]:['==',['get','status'],-1];
+      for(const id of ['municipal-panels-points','panels-circle']){
+        if(map.getLayer(id))map.setFilter(id,filter);
+      }
+    }
+    for(const input of panelStatusInputs)input.addEventListener('change',applyPanelStatusFilter);
     function enrichMunicipal(data){
       const municipal=(typeof field!=='undefined'&&field&&field.municipal)?field.municipal:{};
       const feats=(data.features||[]).map(f=>{
@@ -58,6 +69,7 @@
       }
       if(map.getLayer('municipal-panels-points')){
         map.setLayoutProperty('municipal-panels-points','visibility',panelsEnabled?'visible':'none');
+        applyPanelStatusFilter();
         try{map.moveLayer('municipal-panels-points');}catch(e){}
       }
       if(!municipalBound){
@@ -125,7 +137,7 @@
     function openSheet(node){if(!sheet)return;sheet.replaceChildren(node);sheet.hidden=false;sheet.scrollIntoView({block:'nearest'});}
     function label(text,control){const l=document.createElement('label');l.append(document.createTextNode(text),control);return l;}
     async function fieldPost(action,fields){const body=new URLSearchParams();body.set('csrf',document.getElementById('field-csrf').value);body.set('action',action);body.set('ajax','1');for(const [k,v] of Object.entries(fields)){if(Array.isArray(v))v.forEach(item=>body.append(k,item));else body.set(k,v==null?'':String(v));}const r=await fetch('./',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});let data={};try{data=await r.json();}catch{data={};}if(!r.ok||data.error)throw new Error(data.error||'Enregistrement impossible.');return data.field;}
-    function paintField(){if(!municipalStyleReady&&!map.isStyleLoaded())return;const panels={type:'FeatureCollection',features:field.panels.filter(p=>!p.municipal_id).map(p=>({type:'Feature',geometry:{type:'Point',coordinates:[p.lng,p.lat]},properties:{id:p.id,status:ageStatus(p.posted_on)}}))};const runs={type:'FeatureCollection',features:field.runs.map(r=>({type:'Feature',geometry:{type:'Point',coordinates:[r.lng,r.lat]},properties:{id:r.id}}))};if(!map.getSource('panels')){map.addSource('panels',{type:'geojson',data:panels});map.addLayer({id:'panels-circle',type:'circle',source:'panels',paint:{'circle-radius':8,'circle-color':['match',['to-number',['get','status']],1,'#197969',2,'#d4a017','#8d9488'],'circle-stroke-width':2,'circle-stroke-color':'#ffffff'}});map.addSource('runs',{type:'geojson',data:runs});map.addLayer({id:'runs-circle',type:'circle',source:'runs',paint:{'circle-radius':7,'circle-color':'#c47b16','circle-stroke-width':2,'circle-stroke-color':'#ffffff'}});}else{map.getSource('panels').setData(panels);map.getSource('runs').setData(runs);}if(map.getLayer('panels-circle'))map.setLayoutProperty('panels-circle','visibility',showPanels?'visible':'none');if(map.getLayer('runs-circle'))map.setLayoutProperty('runs-circle','visibility',showRuns?'visible':'none');if(!fieldBound){fieldBound=true;map.on('click','panels-circle',ev=>{if(streetSelection?.active)return;const p=panelById.get(Number(ev.features?.[0]?.properties?.id));if(p)openPanel(p);});map.on('click','runs-circle',ev=>{if(streetSelection?.active)return;const r=runById.get(Number(ev.features?.[0]?.properties?.id));if(r)openRun(r);});for(const id of ['panels-circle','runs-circle']){map.on('mouseenter',id,()=>{map.getCanvas().style.cursor='pointer';});map.on('mouseleave',id,()=>{map.getCanvas().style.cursor='';});}}}
+    function paintField(){if(!municipalStyleReady&&!map.isStyleLoaded())return;const panels={type:'FeatureCollection',features:field.panels.filter(p=>!p.municipal_id).map(p=>({type:'Feature',geometry:{type:'Point',coordinates:[p.lng,p.lat]},properties:{id:p.id,status:ageStatus(p.posted_on)}}))};const runs={type:'FeatureCollection',features:field.runs.map(r=>({type:'Feature',geometry:{type:'Point',coordinates:[r.lng,r.lat]},properties:{id:r.id}}))};if(!map.getSource('panels')){map.addSource('panels',{type:'geojson',data:panels});map.addLayer({id:'panels-circle',type:'circle',source:'panels',paint:{'circle-radius':8,'circle-color':['match',['to-number',['get','status']],1,'#197969',2,'#d4a017','#8d9488'],'circle-stroke-width':2,'circle-stroke-color':'#ffffff'}});map.addSource('runs',{type:'geojson',data:runs});map.addLayer({id:'runs-circle',type:'circle',source:'runs',paint:{'circle-radius':7,'circle-color':'#c47b16','circle-stroke-width':2,'circle-stroke-color':'#ffffff'}});}else{map.getSource('panels').setData(panels);map.getSource('runs').setData(runs);}if(map.getLayer('panels-circle'))map.setLayoutProperty('panels-circle','visibility',showPanels?'visible':'none');applyPanelStatusFilter();if(map.getLayer('runs-circle'))map.setLayoutProperty('runs-circle','visibility',showRuns?'visible':'none');if(!fieldBound){fieldBound=true;map.on('click','panels-circle',ev=>{if(streetSelection?.active)return;const p=panelById.get(Number(ev.features?.[0]?.properties?.id));if(p)openPanel(p);});map.on('click','runs-circle',ev=>{if(streetSelection?.active)return;const r=runById.get(Number(ev.features?.[0]?.properties?.id));if(r)openRun(r);});for(const id of ['panels-circle','runs-circle']){map.on('mouseenter',id,()=>{map.getCanvas().style.cursor='pointer';});map.on('mouseleave',id,()=>{map.getCanvas().style.cursor='';});}}}
     let boitedMoveBound = false;
     function paintBoitedStreets(){
       if(!municipalStyleReady && !map.isStyleLoaded()) return;
@@ -245,7 +257,7 @@
         box.append(b);
       }
     }
-    function applyField(data){field=data;if(!field.municipal)field.municipal={};panelById.clear();runById.clear();for(const p of data.panels)panelById.set(p.id,p);for(const r of data.runs)runById.set(r.id,r);paintField();paintBoitedStreets();renderRuns();renderStreetsSummary();if(panelsEnabled)displayPanels();}
+    function applyField(data){field=data;if(panelFilters)panelFilters.hidden=false;if(!field.municipal)field.municipal={};panelById.clear();runById.clear();for(const p of data.panels)panelById.set(p.id,p);for(const r of data.runs)runById.set(r.id,r);paintField();paintBoitedStreets();renderRuns();renderStreetsSummary();if(panelsEnabled)displayPanels();}
 
     function openMunicipal(p){
       const form=document.createElement('form');form.className='sheet-form';
