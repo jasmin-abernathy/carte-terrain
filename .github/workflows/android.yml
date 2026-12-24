@@ -1,0 +1,64 @@
+name: APK Android
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Tester la validation du code de synchronisation
+        run: |
+          mkdir -p /tmp/ct-tests
+          javac -d /tmp/ct-tests android/app/src/main/java/org/lepotager/carteterrain/InstanceAddress.java android/tests/InstanceAddressTest.java
+          java -cp /tmp/ct-tests org.lepotager.carteterrain.InstanceAddressTest
+      - name: Installer le SDK Android 35
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Compiler l’APK de test
+        run: gradle -p android --no-daemon assembleDebug
+      - name: Vérifier la signature et préparer le téléchargement
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/carte-terrain-0.1.0.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/carte-terrain-0.1.0.apk
+          (cd dist && sha256sum carte-terrain-0.1.0.apk > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: carte-terrain-android
+          path: dist/
+          if-no-files-found: error
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: carte-terrain-android
+          path: dist
+      - name: Publier la préversion Android
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag=android-v0.1.0
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "La préversion existe déjà : les fichiers d'une version publiée ne sont pas remplacés."
+          else
+            gh release create "$tag" dist/carte-terrain-0.1.0.apk dist/SHA256SUMS.txt --target "${GITHUB_SHA}" --title "Carte Terrain Android 0.1.0" --prerelease --notes "Préversion Android (APK de test signé). Se connecter à une instance HTTPS avec son code de synchronisation CT1 ou son URL. Connexion normale au compte requise."
+          fi

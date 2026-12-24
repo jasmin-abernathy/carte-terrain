@@ -98,3 +98,17 @@ node tests/panels-check.js
 Vérifier ensuite depuis le navigateur HTTPS : connexion admin, création d'un compte normal, ouverture de la carte, sélection d'une voie, messagerie, recherche et changement de thème.
 
 Sources et crédits : [MapLibre](https://maplibre.org/), [OpenFreeMap](https://openfreemap.org/), [OpenStreetMap](https://www.openstreetmap.org/copyright), [IGN](https://www.data.gouv.fr/dataservices/api-geoplateforme-geocodage), [Geo API](https://geo.api.gouv.fr/). Le dépôt ne contient pas de licence explicite de réutilisation : la visibilité publique ne constitue pas à elle seule une licence open source.
+
+
+## Application Android (préversion 0.1.0)
+
+- [Télécharger l’APK](https://github.com/jasmin-abernathy/carte-terrain/releases/tag/android-v0.1.0) dès que la compilation GitHub Actions est terminée (Android 8.0+).
+- Ouvrir votre instance HTTPS dans le navigateur, cliquer sur **Application Android** (ou **Android** dans l’en-tête), puis copier le code CT1. Dans l’application, coller le code ou saisir directement l’adresse HTTPS. Vérifier le serveur affiché, confirmer et se connecter avec son compte habituel.
+- Le code ne contient que l’URL, jamais d’identifiant, de mot de passe, de token ni de session. Il ne permet pas de se connecter sans compte. L’application ouvre le site privé dans une WebView, sans backend supplémentaire. Elle réutilise donc directement les fonctionnalités et droits de l’instance.
+- Le bouton **Instance** permet de changer de serveur (les cookies et données WebView sont alors effacés). Les liens externes volontaires s’ouvrent dans le navigateur ; aucun certificat TLS invalide n’est accepté. La géolocalisation est soumise à l’autorisation Android.
+- L’APK est une préversion signée avec la clé de débogage de la compilation CI, sans publication Google Play. Une version suivante nécessitera une clé de signature de distribution stable pour mettre à jour l’application sans réinstallation.
+- Compiler soi-même : JDK 17, Android SDK 35, Gradle 8.9, puis `gradle -p android assembleDebug`. L’APK se trouve dans `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+## Crédit du favicon
+
+Favicon : World Map (U+1F5FA), Twemoji, © Twitter, Inc. et contributeurs. PNG original non modifié. Licence CC BY 4.0 : https://creativecommons.org/licenses/by/4.0/. Source : https://github.com/twitter/twemoji/blob/master/assets/72x72/1f5fa.png.
