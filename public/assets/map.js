@@ -285,9 +285,97 @@
     on('runs-toggle',()=>{showRuns=!showRuns;document.getElementById('runs-toggle').setAttribute('aria-pressed',String(showRuns));paintField();paintBoitedStreets();});
     on('panel-add',()=>{streetSelection?.setActive(false);placing=!placing;document.getElementById('panel-add').setAttribute('aria-pressed',String(placing));status.textContent=placing?'Clique sur la carte pour placer le panneau.':'';if(!placing)closeSheet();});
     map.on('click',ev=>{if(!placing)return;const layers=['panels-circle','runs-circle'].filter(id=>map.getLayer(id));if(layers.length&&map.queryRenderedFeatures(ev.point,{layers}).length)return;openNewPanel(ev.lngLat);});
-    map.on('load',()=>{loadField();loadCommuneAreas();});
+    map.on('load',()=>{loadField();if(cfg.epci)setTimeout(()=>loadCommuneAreas(),8000);});
     async function loadField(){try{const r=await fetch('./?field=1',{cache:'no-store',credentials:'same-origin'});if(!r.ok)throw Error();applyField(await r.json());}catch{status.textContent='Panneaux et passages momentanément indisponibles.';}}
-    document.getElementById('search-form')?.addEventListener('submit',async ev=>{ev.preventDefault();const q=document.getElementById('query').value.trim(), results=document.getElementById('results');results.replaceChildren();if(q.length<3)return;status.textContent='Recherche…';try{const u=new URL(cfg.geocode_search);u.search=new URLSearchParams({q,limit:'10',index:'address',lon:String(center[0]),lat:String(center[1])});const res=await fetch(u,{credentials:'omit',referrerPolicy:'no-referrer'});if(!res.ok)throw Error();const a=(await res.json()).features.filter(f=>within(f.geometry?.coordinates));for(const f of a){const row=document.createElement('div');row.className='result-row';const b=document.createElement('button');b.type='button';b.textContent=f.properties.label;b.addEventListener('click',()=>{place(f.geometry.coordinates,f.properties.label);results.replaceChildren();});row.append(b);const street=f.properties.type==='street'&&f.properties.name?f.properties.name:(f.properties.street||'');if(street){const s=document.createElement('button');s.type='button';s.textContent='Enregistrer un passage';s.addEventListener('click',()=>{const lng=f.geometry.coordinates[0],lat=f.geometry.coordinates[1],city=f.properties.city||'';if(!openBoitageAdd({street,commune:city,lng,lat}))openRunForm({street,commune:city,lng,lat});});row.append(s);}results.append(row);}status.textContent=a.length?'':'Aucun résultat dans la zone.';}catch{status.textContent='Recherche indisponible.';}});
+    const searchCache=new Map();
+    let liveSearch=null, searchTimer=0;
+    function searchKey(q){return String(q||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();}
+    function fetchStreets(q){
+      const key=searchKey(q);
+      if(searchCache.has(key)) return Promise.resolve(searchCache.get(key));
+      if(liveSearch&&liveSearch.key===key) return liveSearch.promise;
+      if(liveSearch) liveSearch.abort.abort();
+      const abort=new AbortController();
+      const promise=(async()=>{
+        const u=new URL(cfg.geocode_search);
+        u.search=new URLSearchParams({q,limit:'6',autocomplete:'1',index:'address',lon:String(center[0]),lat:String(center[1])});
+        const res=await fetch(u,{credentials:'omit',referrerPolicy:'no-referrer',signal:abort.signal});
+        if(!res.ok) throw Error();
+        const features=((await res.json()).features||[]).filter(f=>within(f.geometry?.coordinates));
+        if(searchCache.size>=100) searchCache.delete(searchCache.keys().next().value);
+        searchCache.set(key, features);
+        return features;
+      })();
+      liveSearch={key,promise,abort};
+      promise.catch(()=>{}).finally(()=>{if(liveSearch&&liveSearch.promise===promise) liveSearch=null;});
+      return promise;
+    }
+    function searchPending(text, busy){
+      const p=document.createElement('p');
+      p.className='pending';
+      p.setAttribute('role','status');
+      if(busy){const i=document.createElement('i');i.setAttribute('aria-hidden','true');p.append(i);}
+      p.append(document.createTextNode(text));
+      return p;
+    }
+    function renderSearchResults(results, features){
+      results.replaceChildren();
+      for(const f of features){
+        const row=document.createElement('div');
+        row.className='result-row';
+        const b=document.createElement('button');
+        b.type='button';
+        b.textContent=f.properties.label;
+        b.addEventListener('click',()=>{place(f.geometry.coordinates,f.properties.label);results.replaceChildren();});
+        row.append(b);
+        const street=f.properties.type==='street'&&f.properties.name?f.properties.name:(f.properties.street||'');
+        if(street){
+          const s=document.createElement('button');
+          s.type='button';
+          s.textContent='Enregistrer un passage';
+          s.addEventListener('click',()=>{
+            const lng=f.geometry.coordinates[0], lat=f.geometry.coordinates[1], city=f.properties.city||'';
+            if(!openBoitageAdd({street,commune:city,lng,lat})) openRunForm({street,commune:city,lng,lat});
+          });
+          row.append(s);
+        }
+        results.append(row);
+      }
+      if(!features.length) results.append(searchPending('Aucun résultat dans la zone.', false));
+    }
+    document.getElementById('query')?.addEventListener('input',()=>{
+      const q=document.getElementById('query').value.trim();
+      clearTimeout(searchTimer);
+      if(q.length<3) return;
+      searchTimer=setTimeout(()=>{fetchStreets(q).catch(()=>{});},250);
+    });
+    document.getElementById('search-form')?.addEventListener('submit',async ev=>{
+      ev.preventDefault();
+      clearTimeout(searchTimer);
+      const q=document.getElementById('query').value.trim(), results=document.getElementById('results');
+      const button=ev.currentTarget.querySelector('button');
+      if(button?.disabled) return;
+      const label=button?button.textContent:'Rechercher';
+      results.replaceChildren();
+      if(q.length<3) return;
+      const known=searchCache.has(searchKey(q));
+      if(!known){
+        results.append(searchPending('Recherche de la rue…', true));
+        if(button){button.disabled=true;button.setAttribute('aria-busy','true');button.textContent='Recherche…';}
+      }
+      status.textContent=known?'':'Recherche…';
+      try{
+        const features=await fetchStreets(q);
+        renderSearchResults(results, features);
+        status.textContent=features.length?'':'Aucun résultat dans la zone.';
+      }catch(err){
+        if(err&&err.name==='AbortError'){results.replaceChildren();status.textContent='';return;}
+        results.replaceChildren(searchPending('Recherche indisponible.', false));
+        status.textContent='Recherche indisponible.';
+      }finally{
+        if(button){button.disabled=false;button.removeAttribute('aria-busy');button.textContent=label;}
+      }
+    });
     function nameKey(value){return String(value||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
     let communeAreas=null;
     function loadCommuneAreas(){
@@ -353,35 +441,50 @@
       streetInput.value=seed.street||'';
       latInput.value=Number.isFinite(lat)?String(lat):'';
       lngInput.value=Number.isFinite(lng)?String(lng):'';
-      const last=(field.streets_summary||[]).find(x=>nameKey(x.street)===nameKey(seed.street)&&(!seed.commune||nameKey(x.commune)===nameKey(seed.commune)))
-        ||(field.streets_summary||[]).find(x=>nameKey(x.street)===nameKey(seed.street));
       const info=document.getElementById('street-selection-info');
-      if(info){
+      const token=++communeToken;
+      const showInfo=(text,busy)=>{
+        if(!info) return;
         info.hidden=false;
-        info.textContent='Rue sélectionnée : '+(seed.street||'')+' · commune…';
-      }
+        info.classList.toggle('pending', Boolean(busy));
+        info.replaceChildren();
+        if(busy){const mark=document.createElement('i');mark.setAttribute('aria-hidden','true');info.append(mark);}
+        info.append(document.createTextNode(text));
+      };
+      const prefix='Rue sélectionnée : '+(seed.street||'');
+      showInfo(prefix+' · recherche de la commune…', !seed.commune);
       const applyCommune=name=>{
-        if(!name) return false;
+        if(!name||token!==communeToken||streetInput.value!==(seed.street||'')) return false;
         const ok=setCommuneSelect(communeInput, name);
         const filter=document.getElementById('streets-commune');
         if(filter&&setCommuneSelect(filter, name)&&typeof renderStreetsSummary==='function') renderStreetsSummary();
-        if(info) info.textContent='Rue sélectionnée : '+(seed.street||'')+' · '+name+(last?' · dernier passage '+last.last_on:' · pas encore parcourue');
+        const last=(field.streets_summary||[]).find(x=>nameKey(x.street)===nameKey(seed.street)&&nameKey(x.commune)===nameKey(name));
+        showInfo(prefix+' · '+name+(last?' · dernier passage '+last.last_on:' · pas encore parcourue'), false);
         return ok;
       };
+      const finishUnknown=()=>{if(token===communeToken)showInfo(prefix+' · choisis la commune.',false);};
       if(seed.commune) applyCommune(seed.commune);
-      else if(!repeat) communeInput.value='';
-      if(!seed.commune&&Number.isFinite(lat)&&Number.isFinite(lng)){
-        const token=++communeToken;
-        const apply=name=>{ if(token===communeToken) applyCommune(name); };
-        const local=communeFromAreas(lng,lat);
-        if(local) apply(local);
-        loadCommuneAreas().then(()=>{ if(token===communeToken) apply(communeFromAreas(lng,lat)); }).catch(()=>{});
-        const rev=new URL(cfg.geocode_reverse);
-        rev.search=new URLSearchParams({lon:String(lng),lat:String(lat),limit:'1'});
-        fetch(rev,{credentials:'omit',referrerPolicy:'no-referrer'}).then(r=>r.ok?r.json():null).then(data=>apply(data&&data.features&&data.features[0]&&data.features[0].properties&&data.features[0].properties.city)).catch(()=>{});
-        const api=new URL(cfg.communes_url);
-        api.search=new URLSearchParams({lat:String(lat),lon:String(lng),fields:'nom'});
-        fetch(api,{credentials:'omit',referrerPolicy:'no-referrer'}).then(r=>r.ok?r.json():[]).then(rows=>apply(rows&&rows[0]&&rows[0].nom)).catch(()=>{});
+      else {
+        if(!repeat) communeInput.value='';
+        if(Number.isFinite(lat)&&Number.isFinite(lng)){
+          const local=communeFromAreas(lng,lat);
+          if(local) applyCommune(local);
+          else {
+            const rev=new URL(cfg.geocode_reverse);
+            rev.search=new URLSearchParams({lon:String(lng),lat:String(lat),limit:'1'});
+            const api=new URL(cfg.communes_url);
+            api.search=new URLSearchParams({lat:String(lat),lon:String(lng),fields:'nom'});
+            const fromRev=fetch(rev,{credentials:'omit',referrerPolicy:'no-referrer'}).then(r=>r.ok?r.json():null).then(data=>data?.features?.[0]?.properties?.city||'').catch(()=>'');
+            const fromApi=fetch(api,{credentials:'omit',referrerPolicy:'no-referrer'}).then(r=>r.ok?r.json():[]).then(rows=>rows?.[0]?.nom||'').catch(()=>'');
+            Promise.all([fromRev,fromApi]).then(async ([city,nom])=>{
+              if(token!==communeToken) return;
+              if(!applyCommune(city||nom)){
+                await loadCommuneAreas();
+                if(!applyCommune(communeFromAreas(lng,lat)))finishUnknown();
+              }
+            }).catch(finishUnknown);
+          }
+        }else finishUnknown();
       }
       box?.scrollIntoView({block:'start',behavior:'smooth'});
       return true;
