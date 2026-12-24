@@ -38,16 +38,29 @@
     return (summary || []).find(item => norm(item.street) === streetKey && (!communeKey || norm(item.commune) === communeKey))
       || (summary || []).find(item => norm(item.street) === streetKey);
   }
-  async function geocode(query) {
-    const url = new URL(cfg.geocode_search);
-    url.search = new URLSearchParams({q: query, limit: '8', index: 'address', lon: String(cfg.center[0]), lat: String(cfg.center[1])});
-    const response = await fetch(url, {credentials: 'omit', referrerPolicy: 'no-referrer'});
-    if (!response.ok) throw new Error('Recherche indisponible');
-    const data = await response.json();
-    return (data.features || []).filter(feature => {
-      const coords = feature.geometry && feature.geometry.coordinates;
-      return coords && coords[0]>=cfg.bounds[0][0]&&coords[0]<=cfg.bounds[1][0]&&coords[1]>=cfg.bounds[0][1]&&coords[1]<=cfg.bounds[1][1];
-    });
+  const geoCache = new Map(), geoPending = new Map();
+  let findTimer = 0;
+  const geoKey = value => norm(value).replace(/\s+/g, ' ').trim();
+  function geocode(query) {
+    const key = geoKey(query);
+    if (geoCache.has(key)) return Promise.resolve(geoCache.get(key));
+    if (geoPending.has(key)) return geoPending.get(key);
+    const promise = (async () => {
+      const url = new URL(cfg.geocode_search);
+      url.search = new URLSearchParams({q: query, limit: '6', autocomplete: '1', index: 'address', lon: String(cfg.center[0]), lat: String(cfg.center[1])});
+      const response = await fetch(url, {credentials: 'omit', referrerPolicy: 'no-referrer'});
+      if (!response.ok) throw new Error('Recherche indisponible');
+      const data = await response.json();
+      const features = (data.features || []).filter(feature => {
+        const coords = feature.geometry?.coordinates;
+        return Array.isArray(coords) && Number.isFinite(coords[0]) && Number.isFinite(coords[1]) && coords[0]>=cfg.bounds[0][0]&&coords[0]<=cfg.bounds[1][0]&&coords[1]>=cfg.bounds[0][1]&&coords[1]<=cfg.bounds[1][1];
+      });
+      if (geoCache.size >= 100) geoCache.delete(geoCache.keys().next().value);
+      geoCache.set(key, features);
+      return features;
+    })().finally(() => geoPending.delete(key));
+    geoPending.set(key, promise);
+    return promise;
   }
 
   function setSelect(select, name) {
@@ -77,7 +90,7 @@
       if (!lat || !lng) {
         const hits = await geocode(street + (commune ? ', ' + commune : ''));
         const hit = hits.find(feature => feature.properties && (feature.properties.type === 'street' || feature.properties.name)) || hits[0];
-        if (!hit) throw new Error('Rue introuvable dans la métropole. Sélectionne-la sur la carte.');
+        if (!hit) throw new Error('Rue introuvable dans la zone. Sélectionne-la sur la carte.');
         lng = String(hit.geometry.coordinates[0]);
         lat = String(hit.geometry.coordinates[1]);
         if (!commune && hit.properties.city) setSelect(document.getElementById('boitage-add-commune'), hit.properties.city);
@@ -110,12 +123,35 @@
     }
   });
 
+  document.getElementById('boitage-find-q')?.addEventListener('input', () => {
+    const value = document.getElementById('boitage-find-q').value.trim();
+    clearTimeout(findTimer);
+    if (value.length < 3) return;
+    findTimer = setTimeout(() => { geocode(value).catch(() => {}); }, 250);
+  });
   document.getElementById('boitage-find')?.addEventListener('submit', async (event) => {
     event.preventDefault();
+    clearTimeout(findTimer);
     const query = document.getElementById('boitage-find-q').value.trim();
     const box = document.getElementById('boitage-find-results');
+    const button = event.currentTarget.querySelector('button');
+    if (query.length < 3 || button?.disabled) return;
+    const label = button ? button.textContent : 'Voir si elle a été parcourue';
     box.replaceChildren();
-    box.textContent = 'Recherche…';
+    {
+      const pending = document.createElement('p');
+      pending.className = 'pending';
+      pending.setAttribute('role', 'status');
+      const spin = document.createElement('i');
+      spin.setAttribute('aria-hidden', 'true');
+      pending.append(spin, document.createTextNode('Recherche de la rue…'));
+      box.append(pending);
+      if (button) {
+        button.disabled = true;
+        button.setAttribute('aria-busy', 'true');
+        button.textContent = 'Recherche…';
+      }
+    }
     try {
       const [field, hits] = await Promise.all([
         fieldData(),
@@ -155,9 +191,15 @@
         const coords = feature.geometry.coordinates;
         addHit(street, props.city || '', coords[0], coords[1]);
       }
-      if (!box.childElementCount) box.textContent = 'Aucune rue correspondante dans la métropole.';
+      if (!box.childElementCount) box.textContent = 'Aucune rue correspondante dans la zone.';
     } catch (error) {
       box.textContent = error.message;
+    } finally {
+      if (button) {
+        button.disabled = false;
+        button.removeAttribute('aria-busy');
+        button.textContent = label;
+      }
     }
   });
 })();
