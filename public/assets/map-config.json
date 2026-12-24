@@ -1,0 +1,41 @@
+{
+  "title": "Carte Terrain",
+  "center": [
+    2.35,
+    48.85
+  ],
+  "bounds": [
+    [
+      1.5,
+      48.3
+    ],
+    [
+      3.3,
+      49.3
+    ]
+  ],
+  "zoom": 10,
+  "min_zoom": 7,
+  "max_zoom": 18,
+  "economy_max_zoom": 15,
+  "styles": {
+    "light": "https://tiles.openfreemap.org/styles/positron",
+    "dark": "https://tiles.openfreemap.org/styles/dark"
+  },
+  "allowed_origins": [
+    "https://tiles.openfreemap.org",
+    "https://data.geopf.fr",
+    "https://geo.api.gouv.fr"
+  ],
+  "tile_origins": [
+    "https://tiles.openfreemap.org"
+  ],
+  "communes": [
+    "Paris"
+  ],
+  "epci": "",
+  "inventory_attribution": "Inventaire public local",
+  "geocode_search": "https://data.geopf.fr/geocodage/search",
+  "geocode_reverse": "https://data.geopf.fr/geocodage/reverse",
+  "communes_url": "https://geo.api.gouv.fr/communes"
+}

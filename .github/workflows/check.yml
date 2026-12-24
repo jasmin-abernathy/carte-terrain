@@ -1,0 +1,13 @@
+name: Vérifications
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: find private public tests -name '*.php' -print0 | xargs -0 -n1 php -l
+      - run: php tests/smoke.php
+      - run: find public -name '*.js' -print0 | xargs -0 -n1 node --check
+      - run: python3 -m json.tool public/manifest.webmanifest > /dev/null
+
+      - run: node tests/panels-check.js

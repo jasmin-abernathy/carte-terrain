@@ -1,2 +1,100 @@
-# carte-terrain
-Carte collaborative légère et auto-hébergée, configurable pour tout territoire.
+# Carte Terrain
+
+Application cartographique privée et auto-hébergée, configurable pour un territoire : carte vectorielle, inventaire de points, sélection de voies, suivi de passages et d'interventions, comptes et droits, messagerie interne et PWA. PHP et SQLite, sans base de données externe. Aucun inventaire ni compte préinstallé.
+
+## 1. Prérequis
+
+- PHP **8.2 ou ultérieur**, extensions PDO et pdo_sqlite, et mbstring si utilisée par votre installation PHP.
+- Serveur web Apache, Nginx ou hébergement mutualisé avec HTTPS.
+- Un répertoire privé hors racine documentaire, accessible au processus PHP.
+- Git (ou archive ZIP du dépôt), terminal Bash pour l'initialisation du compte.
+
+## 2. Déploiement
+
+```bash
+git clone https://github.com/jasmin-abernathy/carte-terrain.git
+cd carte-terrain
+```
+
+Définir la **racine documentaire du domaine sur `carte-terrain/public`**, jamais sur la racine du dépôt. Le dossier `private` contient les secrets, la base SQLite et les sessions. Il ne doit pas être servi par HTTP. Activer HTTPS et PHP 8.2+ dans l'hébergeur.
+
+Sur cPanel/o2switch : ajouter un domaine ou sous-domaine et choisir le chemin `.../carte-terrain/public`, puis activer AutoSSL. Avec Apache, pointer `DocumentRoot` sur ce chemin. Avec Nginx, pointer `root` sur ce chemin et configurer PHP-FPM selon votre serveur. Ne pas donner de droits d'écriture trop larges au dossier public.
+
+## 3. Créer le premier compte admin
+
+Depuis la racine du projet, en terminal Bash :
+
+```bash
+read -rsp 'Mot de passe administrateur (12 à 72 octets) : ' CARTO_PWD
+echo
+printf '%s\n' "$CARTO_PWD" | php private/init-admin.php
+unset CARTO_PWD
+```
+
+Le script crée exclusivement `private/config.php` avec un hachage du mot de passe et un secret aléatoire. Il refuse d'écraser une installation existante. Ne jamais commiter ce fichier. Si PHP s'exécute sous le compte propriétaire, le mode 600 est adapté ; sinon configurer les droits du propriétaire/groupe pour que PHP puisse le lire et créer la base et les sessions sans rendre ces fichiers publics.
+
+Ouvrir le domaine en HTTPS et se connecter avec **admin** et le mot de passe choisi. La base SQLite est créée lors de la première visite configurée. Dans Admin, ajouter les comptes nominatifs ou générer les invitations, créer les préréglages de rôles et ajuster les droits individuels. Le compte `admin` initial est réservé à la configuration serveur. Les invitations expirent après 24 h. En cas de perte du mot de passe, sauvegarder la configuration et remplacer son hachage par un nouveau hachage PHP généré localement, sans modifier le secret inutilement.
+
+## 4. Choisir la carte et le territoire
+
+Modifier **`public/assets/map-config.json`**. Ce fichier est public : ne jamais y mettre de secret ni de clé d'API privée.
+
+| Clé | Utilisation |
+| --- | --- |
+| `title` | titre du site |
+| `center` | centre initial [longitude, latitude] |
+| `bounds` | rectangle de navigation [[ouest, sud], [est, nord]] ; également vérifié par le serveur |
+| `zoom`, `min_zoom`, `max_zoom` | zoom initial et limites |
+| `economy_max_zoom` | plafond du mode Éco |
+| `styles.light`, `styles.dark` | URL HTTPS d'un style MapLibre JSON (ou fichier local sous assets/) |
+| `allowed_origins` | origines HTTPS autorisées par la CSP : styles, tuiles, sprites, glyphes, géocodage |
+| `tile_origins` | origines des ressources cartographiques autorisées pour le cache hors ligne |
+| `communes` | liste des communes proposées dans les formulaires |
+| `epci` | code EPCI français de 9 chiffres, ou chaîne vide pour désactiver les limites EPCI |
+| `geocode_search`, `geocode_reverse`, `communes_url` | services compatibles avec les formats IGN et Geo API utilisés par l'appelant |
+| `inventory_attribution` | crédit du fichier d'inventaire local |
+
+Les valeurs initiales montrent un territoire d'exemple autour de Paris, sans données locales. Remplacer centre, bornes, zoom et communes avant utilisation. Les coordonnées sont dans l'ordre longitude puis latitude, en WGS84. Choisir un fond MapLibre compatible : par défaut OpenFreeMap fournit les styles positron et dark. Pour un fournisseur différent, ajouter les origines de ses ressources à `allowed_origins`, en respectant ses conditions d'utilisation et crédits. Les URLs relatives internes au style doivent être résolues en URLs absolues ou adaptées à l'hébergement. La sélection des voies utilise une source vectorielle OpenMapTiles `transportation_name` ; un fond raster ou un schéma différent n'offre pas cette sélection sans adaptateur.
+
+Le fichier `public/manifest.webmanifest` permet aussi de personnaliser le nom de la PWA et ses icônes. Les fichiers cartographiques sont chargés à la demande : aucun téléchargement massif. Le cache hors ligne est opt-in et limité, il ne prend pas en charge les données privées. Les services de recherche par défaut couvrent la France ; hors de France il faut un adaptateur compatible et désactiver l'EPCI.
+
+## 5. Ajouter un inventaire de points
+
+Le fichier `public/assets/panneaux.geojson` est une FeatureCollection vide. Ajouter des features Point avec un identifiant unique, adresse, commune, précision et source HTTPS. Exemple fictif : voir [docs/inventaire.md](docs/inventaire.md). Les données publiques de l'inventaire sont distinctes des données privées enregistrées dans SQLite. Ne pas ajouter de données personnelles à ce fichier public.
+
+La sélection de voies permet de récupérer les tronçons visibles raccordés. Ce n'est pas une garantie d'exhaustivité du tracé d'une rue. Les modules gardent les identifiants internes du projet d'origine pour la compatibilité des données ; les libellés de l'interface sont génériques.
+
+## 6. Messagerie et sécurité
+
+Le salon interne est réservé aux comptes autorisés. Les messages sont transmis via HTTPS, enregistrés dans SQLite et ne sont **pas chiffrés de bout en bout**. L'hébergeur et le responsable de la base peuvent les lire. Éviter les renseignements personnels ou sensibles. La carte et ses services externes peuvent recevoir les adresses IP ou la zone affichée ; aucun traceur ajouté par l'application.
+
+Ne jamais publier `private/config.php`, `private/auth.sqlite`, les sessions, les sauvegardes ni les journaux locaux. Configurer les rôles selon les besoins et maintenir PHP à jour.
+
+## 7. Sauvegardes et mises à jour
+
+```bash
+mkdir -p "$HOME/sauvegardes"
+chmod 700 "$HOME/sauvegardes"
+php private/backup.php backup "$HOME/sauvegardes/carte-terrain-$(date +%F).sqlite"
+```
+
+La restauration nécessite l'arrêt des connexions PHP et le mode maintenance :
+
+```bash
+php private/backup.php restore "$HOME/sauvegardes/carte-terrain-DATE.sqlite" --maintenance
+```
+
+Vider les sessions lorsque le site est arrêté, après restauration. Conserver séparément et de manière sécurisée le fichier de configuration. Pour une mise à jour, sauvegarder la base et les réglages, puis récupérer les commits et examiner les éventuels conflits sur le fichier de carte personnalisé. Ne pas écraser la base.
+
+## 8. Vérifier l'installation
+
+```bash
+find private public tests -name '*.php' -print0 | xargs -0 -n1 php -l
+php tests/smoke.php
+find public -name '*.js' -print0 | xargs -0 -n1 node --check
+node tests/panels-check.js
+```
+
+Vérifier ensuite depuis le navigateur HTTPS : connexion admin, création d'un compte normal, ouverture de la carte, sélection d'une voie, messagerie, recherche et changement de thème.
+
+Sources et crédits : [MapLibre](https://maplibre.org/), [OpenFreeMap](https://openfreemap.org/), [OpenStreetMap](https://www.openstreetmap.org/copyright), [IGN](https://www.data.gouv.fr/dataservices/api-geoplateforme-geocodage), [Geo API](https://geo.api.gouv.fr/). Le dépôt ne contient pas de licence explicite de réutilisation : la visibilité publique ne constitue pas à elle seule une licence open source.

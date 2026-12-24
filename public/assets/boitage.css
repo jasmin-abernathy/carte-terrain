@@ -1,0 +1,25 @@
+/* Boîtage : un seul bloc sous la carte, trois onglets. */
+.boitage{flex:0 0 auto;width:auto;margin:10px 12px 12px;border:1px solid var(--line,#dbe5e0);border-radius:12px;background:#fff;overflow:hidden;box-shadow:0 4px 18px #1738300b;position:relative;z-index:3}
+.boitage>summary{cursor:pointer;min-height:48px;padding:12px 14px;font-size:.95rem;font-weight:720;color:var(--ink,#172e2a);background:#f0f5f2;list-style:none;display:flex;align-items:center;gap:8px}
+.boitage>summary::-webkit-details-marker{display:none}
+.boitage>summary::before{content:"▾";font-size:.7rem;color:var(--accent,#206452);transition:transform .15s}
+.boitage[open]>summary::before{transform:rotate(180deg)}
+.boitage[open]>summary{border-bottom:1px solid var(--line,#dbe5e0)}
+.boitage-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:10px 10px 0}
+.boitage-tabs button{min-height:44px;padding:8px 6px;border:1px solid #c8d6cf;border-radius:8px;background:#fff;color:#173830;font-size:.8rem;font-weight:680;line-height:1.2}
+.boitage-tabs button[aria-selected="true"]{background:#206452;border-color:#206452;color:#fff}
+.boitage-panel{display:grid;gap:8px;padding:10px}
+.boitage-panel[hidden]{display:none}
+.boitage-panel p{margin:0;color:#52665e;font-size:.82rem;line-height:1.35}
+.boitage form{display:grid;gap:8px}
+.boitage label{display:grid;gap:4px;font-size:.8rem;font-weight:650;color:var(--ink,#172e2a)}
+.boitage input,.boitage select,.boitage textarea{width:100%;min-height:44px;padding:8px 10px;border:1px solid #c8d6cf;border-radius:8px;background:#f8faf9;color:var(--ink,#172e2a);font:inherit;font-weight:500}
+.boitage textarea{min-height:72px;resize:vertical}
+.boitage-actions{display:flex;flex-wrap:wrap;gap:6px}
+.boitage-actions button,.boitage-panel>form>button[type=submit]{min-height:44px;background:#206452;color:#fff;border-color:#206452}
+.boitage .street-select-button{width:100%}
+#streets-list,#runs-list,#boitage-find-results{display:grid;gap:6px;max-height:280px;overflow:auto}
+#runs-box{margin-top:4px}
+#streets-list button,#runs-list button,#boitage-find-results button{text-align:left;min-height:44px;padding:8px 10px;border:1px solid #e0e8e4;border-radius:8px;background:#fff;font-weight:500;font-size:.84rem;line-height:1.3}
+#boitage-find-results .hit-no{border-color:#e7d3a1;background:#fffaf0}
+#boitage-find-results .hit-yes{border-color:#b7d7c8;background:#f3faf6}

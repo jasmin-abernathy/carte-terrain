@@ -1,0 +1,8 @@
+/private/config.php
+/private/*.sqlite*
+
+/private/*.sqlite.*
+/private/sessions/
+
+/private/*.lock
+/private/*.sqlite*
