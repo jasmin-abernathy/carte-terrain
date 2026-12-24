@@ -115,6 +115,16 @@ Sources et crédits : [MapLibre](https://maplibre.org/), [OpenFreeMap](https://o
 - L’APK de distribution est signé avec une clé dédiée et stable (RSA 3072), sans publication Google Play. Les anciennes préversions de débogage nécessitent une réinstallation unique ; les prochaines versions signées avec le même certificat pourront être installées par-dessus. Empreinte SHA-256 du certificat : `52adf16429a38028d47aae1dcf43de6ad1c43b74133c4f75846fb8be283a593b`. La signature est effectuée hors ligne : aucune clé privée ni aucun mot de passe n’est enregistré dans GitHub. Le workflow vérifie le certificat et refuse les APK de débogage avant publication.
 - Compiler soi-même : JDK 17, Android SDK 35, Gradle 8.9, puis `gradle -p android assembleDebug`. L’APK de test se trouve dans `android/app/build/outputs/apk/debug/app-debug.apk`. Pour la distribution, compiler avec `gradle -p android assembleRelease`, signer l’APK non signé avec la clé privée hors ligne à l’aide d’`apksigner`, vérifier l’empreinte, puis déposer uniquement l’APK signé dans `android/releases/carte-terrain-VERSION.apk`. Le workflow publie cette version sur GitHub Releases. Conserver la clé et son mot de passe en lieu sûr.
 
+## Personnaliser le favicon et les icônes de l'instance
+
+Le favicon par défaut est l'icône de carte World Map (Twemoji), identique à celle de l'instance Metz. Il n'est pas nécessaire de modifier le PHP pour remplacer l'image par une autre de mêmes dimensions.
+
+1. Prépare une image PNG carrée (72 × 72 px recommandé) et remplace `public/assets/favicon-map.png` en conservant ce nom.
+2. Si tu changes le nom, le format ou les dimensions, adapte les balises `rel="icon"` dans `public/index.php`, `private/inventaire.php` et `public/offline.html` (attributs `href`, `type` et `sizes`). Adapte aussi le chemin du fichier dans la liste `SHELL` de `public/sw.js`.
+3. Facultatif : pour personnaliser aussi l'icône de la PWA installée sur le téléphone, remplace `public/assets/icon-192.png` (192 × 192 px) et `public/assets/icon-512.png` (512 × 512 px), ou adapte les entrées `icons` de `public/manifest.webmanifest`. Le favicon du navigateur et l'icône de l'APK Android sont indépendants.
+4. Si l'image est mise en cache, incrémente le numéro de `SHELLCACHE` dans `public/sw.js`, recharge le site et, si nécessaire, vide le cache du navigateur. Une PWA déjà installée peut devoir être réinstallée pour actualiser son icône.
+5. Conserve les crédits et la licence de l'image utilisée dans `public/assets/favicon-credit.txt` et adapte le crédit ci-dessous lorsque tu changes d'image. Utilise une image que tu as le droit de diffuser.
+
 ## Crédit du favicon
 
 Favicon : World Map (U+1F5FA), Twemoji, © Twitter, Inc. et contributeurs. PNG original non modifié. Licence CC BY 4.0 : https://creativecommons.org/licenses/by/4.0/. Source : https://github.com/twitter/twemoji/blob/master/assets/72x72/1f5fa.png.

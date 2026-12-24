@@ -106,6 +106,16 @@ To build locally: JDK 17, Android SDK 35, Gradle 8.9, then `gradle -p android as
 
 Certificate SHA-256: `52adf16429a38028d47aae1dcf43de6ad1c43b74133c4f75846fb8be283a593b`.
 
+## Customize the favicon and instance icons
+
+The default browser favicon is the World Map icon (Twemoji), the same image used by the Metz instance. You do not need to modify PHP if you replace it with an image of the same dimensions.
+
+1. Prepare a square PNG (72 × 72 px recommended) and replace `public/assets/favicon-map.png`, keeping the filename.
+2. If you change the filename, format or size, update the `rel="icon"` tags in `public/index.php`, `private/inventaire.php` and `public/offline.html` (the `href`, `type` and `sizes` attributes). Also update the path in the `SHELL` list in `public/sw.js`.
+3. Optionally replace `public/assets/icon-192.png` (192 × 192 px) and `public/assets/icon-512.png` (512 × 512 px) to customize installed PWA icons, or edit the `icons` entries in `public/manifest.webmanifest`. The browser favicon and native Android APK icon are independent.
+4. If the image is cached, increment the `SHELLCACHE` version in `public/sw.js`, reload the site and clear the browser cache if needed. An installed PWA may need to be reinstalled to refresh its icon.
+5. Keep the image's attribution and license in `public/assets/favicon-credit.txt` and update the credit below when changing the image. Only use images you have permission to distribute.
+
 ## Credits
 
 [MapLibre](https://maplibre.org/), [OpenFreeMap](https://openfreemap.org/), [OpenStreetMap](https://www.openstreetmap.org/copyright), [IGN](https://www.data.gouv.fr/dataservices/api-geoplateforme-geocodage), [Geo API](https://geo.api.gouv.fr/). Favicon: World Map (U+1F5FA), Twemoji, © Twitter, Inc. and contributors, CC BY 4.0. The repository has no explicit reuse license; public visibility alone is not an open-source license.
