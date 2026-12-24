@@ -265,5 +265,12 @@
   " · dernier passage ": " · last visit ",
   " · pas encore parcourue": " · not yet visited",
   " · choisis la commune.": " · select the municipality.",
-  "Impossible de charger la carte. Vérifie ta connexion puis actualise la page.": "Unable to load the map. Check your connection and reload."
+  "Impossible de charger la carte. Vérifie ta connexion puis actualise la page.": "Unable to load the map. Check your connection and reload.",
+  "Nouveau point d’intervention": "New intervention point",
+  "Ajouter un point d’intervention": "Add an intervention point",
+  "Point d’intervention enregistré.": "Intervention point saved.",
+  "Touche la carte pour placer le point.": "Tap the map to place the point.",
+  "Ajouter un point": "Add a point",
+  "Point d’intervention": "Intervention point",
+  "Point ajouté": "Added point"
 }
