@@ -8,14 +8,14 @@ import java.util.Locale;
 final class InstanceAddress {
     private InstanceAddress() {}
     static String parse(String raw) {
-        if (raw == null) throw new IllegalArgumentException("Adresse manquante.");
+        if (raw == null) throw new IllegalArgumentException("err_required");
         String value = raw.trim();
-        if (value.length() > 6000) throw new IllegalArgumentException("Code trop long.");
+        if (value.length() > 6000) throw new IllegalArgumentException("err_code_length");
         if (value.startsWith("CT1.")) {
             try { value = new String(Base64.getUrlDecoder().decode(value.substring(4)), StandardCharsets.UTF_8); }
-            catch (IllegalArgumentException ex) { throw new IllegalArgumentException("Code de synchronisation invalide."); }
+            catch (IllegalArgumentException ex) { throw new IllegalArgumentException("err_code_invalid"); }
         }
-        if (value.length() > 2048) throw new IllegalArgumentException("Adresse trop longue.");
+        if (value.length() > 2048) throw new IllegalArgumentException("err_address_length");
         try {
             URI uri = URI.create(value).normalize();
             if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null ||
@@ -27,7 +27,7 @@ final class InstanceAddress {
             if (!path.endsWith("/")) path += "/";
             // Keep the original escaped path, never resolve it as a new authority.
             return "https://" + uri.getRawAuthority() + path;
-        } catch (IllegalArgumentException ex) { throw new IllegalArgumentException("Indique une adresse HTTPS valide, sans identifiant ni paramètres."); }
+        } catch (IllegalArgumentException ex) { throw new IllegalArgumentException("err_address_invalid"); }
     }
     static boolean sameOrigin(String first, String second) {
         try {

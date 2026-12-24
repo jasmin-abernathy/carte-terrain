@@ -1,6 +1,12 @@
 # Carte Terrain
 
+[English documentation](README.en.md)
+
 Application cartographique privée et auto-hébergée, configurable pour un territoire : carte vectorielle, inventaire de points, sélection de voies, suivi de passages et d'interventions, comptes et droits, messagerie interne et PWA. PHP et SQLite, sans base de données externe. Aucun inventaire ni compte préinstallé.
+
+## Langue
+
+Le site et l’APK sont disponibles en français et en anglais. Le site détecte la langue du navigateur, puis mémorise le choix FR / EN sur chaque instance. Android utilise la langue du système ou la langue de l’application dans les réglages Android compatibles. Les noms, notes, messages et données personnalisées ne sont pas traduits automatiquement. Les services cartographiques restent configurables par instance.
 
 ## 1. Prérequis
 
@@ -100,7 +106,7 @@ Vérifier ensuite depuis le navigateur HTTPS : connexion admin, création d'un c
 Sources et crédits : [MapLibre](https://maplibre.org/), [OpenFreeMap](https://openfreemap.org/), [OpenStreetMap](https://www.openstreetmap.org/copyright), [IGN](https://www.data.gouv.fr/dataservices/api-geoplateforme-geocodage), [Geo API](https://geo.api.gouv.fr/). Le dépôt ne contient pas de licence explicite de réutilisation : la visibilité publique ne constitue pas à elle seule une licence open source.
 
 
-## Application Android (version 1.0.0)
+## Application Android (version 1.1.0)
 
 - [Télécharger l’APK](https://github.com/jasmin-abernathy/carte-terrain/releases) (Android 8.0+).
 - Ouvrir votre instance HTTPS dans le navigateur, cliquer sur **Application Android**, puis copier le code CT1. Dans l’application, coller le code ou saisir directement l’adresse HTTPS. Vérifier le serveur affiché, confirmer et se connecter avec son compte habituel.

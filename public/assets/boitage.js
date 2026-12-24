@@ -29,7 +29,7 @@
   }
   async function fieldData() {
     const response = await fetch('./?field=1', {credentials: 'same-origin', cache: 'no-store'});
-    if (!response.ok) throw new Error('Liste indisponible');
+    if (!response.ok) throw new Error(ctT('Liste indisponible'));
     return response.json();
   }
   function lastRun(summary, street, commune) {
@@ -49,7 +49,7 @@
       const url = new URL(cfg.geocode_search);
       url.search = new URLSearchParams({q: query, limit: '6', autocomplete: '1', index: 'address', lon: String(cfg.center[0]), lat: String(cfg.center[1])});
       const response = await fetch(url, {credentials: 'omit', referrerPolicy: 'no-referrer'});
-      if (!response.ok) throw new Error('Recherche indisponible');
+      if (!response.ok) throw new Error(ctT('Recherche indisponible'));
       const data = await response.json();
       const features = (data.features || []).filter(feature => {
         const coords = feature.geometry?.coordinates;
@@ -85,12 +85,12 @@
     let lng = document.getElementById('boitage-add-lng').value;
     const button = addForm.querySelector('button[type=submit]');
     button.disabled = true;
-    addStatus.textContent = 'Enregistrement…';
+    addStatus.textContent = ctT('Enregistrement…');
     try {
       if (!lat || !lng) {
         const hits = await geocode(street + (commune ? ', ' + commune : ''));
         const hit = hits.find(feature => feature.properties && (feature.properties.type === 'street' || feature.properties.name)) || hits[0];
-        if (!hit) throw new Error('Rue introuvable dans la zone. Sélectionne-la sur la carte.');
+        if (!hit) throw new Error(ctT('Rue introuvable dans la zone. Sélectionne-la sur la carte.'));
         lng = String(hit.geometry.coordinates[0]);
         lat = String(hit.geometry.coordinates[1]);
         if (!commune && hit.properties.city) setSelect(document.getElementById('boitage-add-commune'), hit.properties.city);
@@ -114,8 +114,8 @@
       }
       const response = await fetch('./', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body});
       const data = await response.json().catch(() => ({}));
-      if (!response.ok || data.error) throw new Error(data.error || 'Enregistrement impossible.');
-      addStatus.textContent = 'Passage enregistré.';
+      if (!response.ok || data.error) throw new Error(data.error || ctT('Enregistrement impossible.'));
+      addStatus.textContent = ctT('Passage enregistré.');
       location.reload();
     } catch (error) {
       addStatus.textContent = error.message;
@@ -136,7 +136,7 @@
     const box = document.getElementById('boitage-find-results');
     const button = event.currentTarget.querySelector('button');
     if (query.length < 3 || button?.disabled) return;
-    const label = button ? button.textContent : 'Voir si elle a été parcourue';
+    const label = button ? button.textContent : ctT('Voir si elle a été parcourue');
     box.replaceChildren();
     {
       const pending = document.createElement('p');
@@ -144,12 +144,12 @@
       pending.setAttribute('role', 'status');
       const spin = document.createElement('i');
       spin.setAttribute('aria-hidden', 'true');
-      pending.append(spin, document.createTextNode('Recherche de la rue…'));
+      pending.append(spin, document.createTextNode(ctT('Recherche de la rue…')));
       box.append(pending);
       if (button) {
         button.disabled = true;
         button.setAttribute('aria-busy', 'true');
-        button.textContent = 'Recherche…';
+        button.textContent = ctT('Recherche…');
       }
     }
     try {
@@ -170,7 +170,7 @@
         const button = document.createElement('button');
         button.type = 'button';
         button.className = found ? 'hit-yes' : 'hit-no';
-        button.textContent = street + (commune ? ' · ' + commune : '') + (found ? ' — parcourue le ' + found.last_on : ' — pas encore parcourue');
+        button.textContent = street + (commune ? ' · ' + commune : '') + (found ? ctT(' — parcourue le ') + found.last_on : ctT(' — pas encore parcourue'));
         button.addEventListener('click', () => {
           document.getElementById('boitage-add-street').value = street;
           if (commune) setSelect(document.getElementById('boitage-add-commune'), commune);
@@ -191,7 +191,7 @@
         const coords = feature.geometry.coordinates;
         addHit(street, props.city || '', coords[0], coords[1]);
       }
-      if (!box.childElementCount) box.textContent = 'Aucune rue correspondante dans la zone.';
+      if (!box.childElementCount) box.textContent = ctT('Aucune rue correspondante dans la zone.');
     } catch (error) {
       box.textContent = error.message;
     } finally {

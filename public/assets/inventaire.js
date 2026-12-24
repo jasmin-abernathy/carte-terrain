@@ -4,16 +4,16 @@
   const count=document.getElementById('inventory-count');
   const cfg=window.CarteTerrainConfig;
   try{
-    if(!cfg)throw Error('Configuration indisponible');
-    if(!window.maplibregl)throw Error('Bibliothèque cartographique indisponible');
+    if(!cfg)throw Error(ctT('Configuration indisponible'));
+    if(!window.maplibregl)throw Error(ctT('Bibliothèque cartographique indisponible'));
     const [sr,dr]=await Promise.all([
       fetch(cfg.styles.light,{credentials:'omit',referrerPolicy:'no-referrer'}),
       fetch('assets/panneaux.geojson',{credentials:'same-origin',cache:'no-cache'})
     ]);
-    if(!sr.ok||!dr.ok)throw Error('Fond ou inventaire indisponible');
+    if(!sr.ok||!dr.ok)throw Error(ctT('Fond ou inventaire indisponible'));
     const style=await sr.json();
     let data=await dr.json();
-    if(data.type!=='FeatureCollection'||!Array.isArray(data.features))throw Error('Inventaire non valide');
+    if(data.type!=='FeatureCollection'||!Array.isArray(data.features))throw Error(ctT('Inventaire non valide'));
     style.layers=style.layers.filter(l=>!['poi','housenumber','aerodrome_label','mountain_peak'].includes(l['source-layer'])&&!/^(poi|housenumber)/i.test(l.id));
 
     let municipal={};
@@ -57,7 +57,7 @@
       };
     }
     data=enrich(data);
-    if(count)count.textContent=data.features.length+' entrées localisées';
+    if(count)count.textContent=data.features.length+ctT(' entrées localisées');
 
     const map=new maplibregl.Map({
       container:'map',style,center:cfg.center,zoom:cfg.zoom,
@@ -68,7 +68,7 @@
     let once=false,visible=true;
     const add=()=>{
       if(once)return;once=true;
-      map.addSource('inventory',{type:'geojson',data:data,attribution:cfg.inventory_attribution});
+      map.addSource('inventory',{type:'geojson',data:data,attribution:cfg.inventory_attribution==='Inventaire public local'?ctT('Inventaire public local'):cfg.inventory_attribution});
       map.addLayer({
         id:'inventory-points',type:'circle',source:'inventory',
         paint:{
@@ -105,7 +105,7 @@
 
     async function postCollage(payload){
       const csrf=document.getElementById('field-csrf');
-      if(!csrf||!csrf.value)throw new Error('Connexion requise pour enregistrer un intervention.');
+      if(!csrf||!csrf.value)throw new Error(ctT('Connexion requise pour enregistrer un intervention.'));
       const body=new URLSearchParams();
       body.set('csrf',csrf.value);
       body.set('action','panel_post_municipal');
@@ -114,7 +114,7 @@
       const r=await fetch('./',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
       let data={};
       try{data=await r.json();}catch(e){}
-      if(!r.ok||data.error)throw new Error(data.error||'Enregistrement impossible.');
+      if(!r.ok||data.error)throw new Error(data.error||ctT('Enregistrement impossible.'));
       return data.field||{};
     }
 
@@ -131,15 +131,15 @@
       const c=f.geometry.coordinates;
 
       const title=document.createElement('b');
-      title.textContent=(p.address||'Panneau')+(p.city?' · '+p.city:'');
+      title.textContent=(p.address||ctT('Panneau'))+(p.city?' · '+p.city:'');
       body.append(title);
       if(p.detail){
         const d=document.createElement('p');d.textContent=p.detail;body.append(d);
       }
       const accuracy=document.createElement('small');
       accuracy.textContent=p.precision==='municipale'
-        ?'Coordonnée issue de la carte municipale.'
-        :'Position indicative : géocodage de l’adresse, pas du panneau lui-même.';
+        ?ctT('Coordonnée issue de la carte municipale.')
+        :ctT('Position indicative : géocodage de l’adresse, pas du panneau lui-même.');
       body.append(accuracy);
 
       if(p.source){
@@ -147,7 +147,7 @@
           const url=new URL(p.source);
           if(url.protocol==='https:'){
             const a=document.createElement('a');
-            a.textContent='Source municipale';a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';
+            a.textContent=ctT('Source municipale');a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';
             body.append(a);
           }
         }catch(e){}
@@ -156,9 +156,9 @@
       const state=document.createElement('p');
       if(p.posted_on){
         const age=daysSince(p.posted_on);
-        state.textContent='Dernier intervention : '+p.posted_on+(p.posted_label?' · '+p.posted_label:'')+(age!==null?' ('+age+' j)':'');
+        state.textContent=ctT('Dernier intervention : ')+p.posted_on+(p.posted_label?' · '+p.posted_label:'')+(age!==null?' ('+age+ctT(' j)'):'');
       }else{
-        state.textContent='Aucune intervention.';
+        state.textContent=ctT('Aucune intervention.');
       }
       body.append(state);
 
@@ -169,14 +169,14 @@
         form.style.display='grid';
         form.style.gap='6px';
         const dateLab=document.createElement('label');
-        dateLab.textContent='Intervention le ';
+        dateLab.textContent=ctT('Intervention le ');
         const date=document.createElement('input');
         date.type='date';date.required=true;date.value=today();
         dateLab.append(date);
         const note=document.createElement('input');
-        note.type='text';note.maxLength=500;note.placeholder='Note facultative';
+        note.type='text';note.maxLength=500;note.placeholder=ctT('Note facultative');
         const save=document.createElement('button');
-        save.type='submit';save.textContent='Enregistrer le intervention';
+        save.type='submit';save.textContent=ctT('Enregistrer le intervention');
         form.append(dateLab,note,save);
         form.addEventListener('submit',async e=>{
           e.preventDefault();
@@ -184,7 +184,7 @@
           try{
             const field=await postCollage({
               municipal_id:p.id,
-              name:(p.address||'Panneau')+(p.city?' · '+p.city:''),
+              name:(p.address||ctT('Panneau'))+(p.city?' · '+p.city:''),
               address:[p.address,p.detail].filter(Boolean).join(' — '),
               lat:c[1],lng:c[0],
               posted_on:date.value,
@@ -196,7 +196,7 @@
               map.getSource('inventory').setData(enrich(base));
             }
             popup?.remove();
-            if(status)status.textContent='Intervention enregistré.';
+            if(status)status.textContent=ctT('Intervention enregistré.');
           }catch(err){
             if(status)status.textContent=err.message;
             save.disabled=false;
@@ -208,9 +208,9 @@
       popup=new maplibregl.Popup({maxWidth:'320px'}).setLngLat(ev.lngLat).setDOMContent(body).addTo(map);
     });
 
-    map.on('error',()=>{if(!once&&status)status.textContent='Le fond de carte est momentanément indisponible.';});
+    map.on('error',()=>{if(!once&&status)status.textContent=ctT('Le fond de carte est momentanément indisponible.');});
   }catch(err){
-    if(status)status.textContent='Impossible de charger l’inventaire. Réessaie après avoir vérifié ta connexion.';
-    if(count)count.textContent='Inventaire indisponible.';
+    if(status)status.textContent=ctT('Impossible de charger l’inventaire. Réessaie après avoir vérifié ta connexion.');
+    if(count)count.textContent=ctT('Inventaire indisponible.');
   }
 })();

@@ -65,23 +65,32 @@ public final class MainActivity extends Activity {
         stopWeb(); LinearLayout outer = base();
         ScrollView scroll = new ScrollView(this); outer.addView(scroll, new LinearLayout.LayoutParams(-1,-1));
         LinearLayout form = new LinearLayout(this); form.setOrientation(LinearLayout.VERTICAL); form.setPadding(dp(24),dp(32),dp(24),dp(24)); scroll.addView(form);
-        form.addView(text("Carte Terrain", 28));
-        TextView description = text("Connecte ton instance privée avec son code de synchronisation ou son adresse HTTPS.", 16);
+        form.addView(text(getString(R.string.app_name), 28));
+        TextView description = text(getString(R.string.setup_description), 16);
         description.setPadding(0,dp(14),0,dp(22)); form.addView(description);
-        EditText input = new EditText(this); input.setSingleLine(true); input.setHint("Code CT1… ou https://…"); input.setTextColor(INK);
+        EditText input = new EditText(this); input.setSingleLine(true); input.setHint(getString(R.string.setup_hint)); input.setTextColor(INK);
         input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
         input.setText(instance); form.addView(input, new LinearLayout.LayoutParams(-1,-2));
-        form.addView(button("Vérifier et connecter", () -> {
+        form.addView(button(getString(R.string.verify_connect), () -> {
             try {
                 String address = InstanceAddress.parse(input.getText().toString());
-                new AlertDialog.Builder(this).setTitle("Confirmer le serveur")
-                    .setMessage(address + "\n\nVérifie cette adresse. Tu te connecteras ensuite avec ton compte habituel.")
-                    .setNegativeButton("Annuler", null).setPositiveButton("Connecter", (d,w) -> connect(address)).show();
-            } catch (IllegalArgumentException ex) { input.setError(ex.getMessage()); }
+                new AlertDialog.Builder(this).setTitle(getString(R.string.confirm_server))
+                    .setMessage(address + "\n\n" + getString(R.string.confirm_message))
+                    .setNegativeButton(getString(R.string.cancel), null).setPositiveButton(getString(R.string.connect), (d,w) -> connect(address)).show();
+            } catch (IllegalArgumentException ex) { input.setError(getString(addressError(ex))); }
         }));
-        if (!instance.isEmpty()) form.addView(button("Revenir à la carte", this::showWeb));
-        TextView help = text("Le code se trouve dans « Application Android » sur le site. Il ne contient aucun identifiant ni mot de passe.", 14);
+        if (!instance.isEmpty()) form.addView(button(getString(R.string.back_map), this::showWeb));
+        TextView help = text(getString(R.string.setup_help), 14);
         help.setPadding(0,dp(20),0,0); form.addView(help);
+    }
+    private int addressError(IllegalArgumentException ex) {
+        return switch (String.valueOf(ex.getMessage())) {
+            case "err_required" -> R.string.err_required;
+            case "err_code_length" -> R.string.err_code_length;
+            case "err_code_invalid" -> R.string.err_code_invalid;
+            case "err_address_length" -> R.string.err_address_length;
+            default -> R.string.err_address_invalid;
+        };
     }
     private void connect(String address) {
         if (!instance.equals(address)) {
@@ -98,7 +107,7 @@ public final class MainActivity extends Activity {
         stopWeb(); LinearLayout outer = base();
         web = new WebView(this); outer.addView(web,new LinearLayout.LayoutParams(-1,0,1));
         WebSettings settings = web.getSettings();
-        settings.setUserAgentString(settings.getUserAgentString() + " CarteTerrainAndroid/1.0.0");
+        settings.setUserAgentString(settings.getUserAgentString() + " CarteTerrainAndroid/1.1.0");
         settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true); settings.setGeolocationEnabled(true);
         settings.setAllowFileAccess(false); settings.setAllowContentAccess(false); settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setJavaScriptCanOpenWindowsAutomatically(false); settings.setSupportMultipleWindows(false);
@@ -118,7 +127,7 @@ public final class MainActivity extends Activity {
                 if (InstanceAddress.sameOrigin(instance,url)) return false;
                 if (request.hasGesture() && "https".equalsIgnoreCase(request.getUrl().getScheme())) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW,request.getUrl())); }
-                    catch (Exception ex) { Toast.makeText(MainActivity.this,"Lien externe indisponible.",Toast.LENGTH_SHORT).show(); }
+                    catch (Exception ex) { Toast.makeText(MainActivity.this,getString(R.string.link_unavailable),Toast.LENGTH_SHORT).show(); }
                 }
                 return true;
             }

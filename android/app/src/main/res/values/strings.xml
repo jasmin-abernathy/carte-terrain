@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_description">Connecte ton instance privée avec son code de synchronisation ou son adresse HTTPS.</string>
+    <string name="setup_hint">Code CT1… ou https://…</string>
+    <string name="verify_connect">Vérifier et connecter</string>
+    <string name="confirm_server">Confirmer le serveur</string>
+    <string name="confirm_message">Vérifie cette adresse. Tu te connecteras ensuite avec ton compte habituel.</string>
+    <string name="cancel">Annuler</string>
+    <string name="connect">Connecter</string>
+    <string name="back_map">Revenir à la carte</string>
+    <string name="setup_help">Le code se trouve dans « Application Android » sur le site. Il ne contient aucun identifiant ni mot de passe.</string>
+    <string name="link_unavailable">Lien externe indisponible.</string>
+    <string name="err_required">Adresse manquante.</string>
+    <string name="err_code_length">Code trop long.</string>
+    <string name="err_code_invalid">Code de synchronisation invalide.</string>
+    <string name="err_address_length">Adresse trop longue.</string>
+    <string name="err_address_invalid">Indique une adresse HTTPS valide, sans identifiant ni paramètres.</string>
+    <string name="app_name">Carte Terrain</string>
+</resources>

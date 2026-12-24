@@ -11,3 +11,6 @@ jobs:
       - run: python3 -m json.tool public/manifest.webmanifest > /dev/null
 
       - run: node tests/panels-check.js
+
+      - run: php tests/i18n.php
+      - run: php public/assets/i18n.php > /tmp/ct-i18n.js && node --check /tmp/ct-i18n.js

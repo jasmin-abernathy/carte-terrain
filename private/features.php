@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/map_config.php';
+require_once __DIR__.'/i18n.php';
 function migrate_features(PDO $db): void {
     $db->exec('BEGIN IMMEDIATE');
     try {
@@ -27,17 +28,17 @@ function audit(PDO $db,string $actor,string $event,string $target): void {
 }
 function csrf_field(): string {return '<input type="hidden" name="csrf" value="'.e($_SESSION['csrf']).'">';}
 function rights_fields(array $u=[]): string {
-    $out='';foreach(['map'=>'Consulter la carte','chat'=>'Utiliser la messagerie','admin'=>'Administrer les comptes'] as $k=>$label){$checked=(int)($u[$k]??($k==='admin'?0:1))===1?' checked':'';$out.='<label><input type="checkbox" name="'.$k.'"'.$checked.'> '.e($label).'</label>';}
+    $out='';foreach(['map'=>'Consulter la carte','chat'=>'Utiliser la messagerie','admin'=>'Administrer les comptes'] as $k=>$label){$checked=(int)($u[$k]??($k==='admin'?0:1))===1?' checked':'';$out.='<label><input type="checkbox" name="'.$k.'"'.$checked.'> '.e(ct_t($label)).'</label>';}
     return $out;
 }
 function roles_select(PDO $db): string {
-    $out='<label>Préréglage de rôle<select data-role><option value="">Droits individuels</option>';
+    $out='<label>'.e(ct_t('Préréglage de rôle')).'<select data-role><option value="">'.e(ct_t('Droits individuels')).'</option>';
     foreach($db->query('SELECT * FROM roles ORDER BY name') as $r){$out.='<option data-map="'.(int)$r['map'].'" data-chat="'.(int)$r['chat'].'" data-admin="'.(int)$r['admin'].'">'.e($r['name']).'</option>';}
     return $out.'</select></label>';
 }
 function messages(PDO $db,array $me): array {
     $rows=array_reverse($db->query('SELECT author,label,body,created FROM messages ORDER BY id DESC LIMIT 100')->fetchAll());
-    return array_map(fn($m)=>['label'=>$m['label'],'body'=>$m['body'],'created'=>(int)$m['created'],'mine'=>$m['author']===$me['login']],$rows);
+    return array_map(fn($m)=>['label'=>$m['author']==='admin'?ct_t('Administrateur'):$m['label'],'body'=>$m['body'],'created'=>(int)$m['created'],'mine'=>$m['author']===$me['login']],$rows);
 }
 function field_date(string $d): bool {
     $dt=DateTime::createFromFormat('!Y-m-d',$d);
@@ -88,7 +89,7 @@ function field_json(array $payload,int $code=200): never {
     exit;
 }
 function field_fail(string $msg): string {
-    if(post('ajax')==='1') field_json(['error'=>$msg],400);
+    if(post('ajax')==='1') field_json(['error'=>ct_t($msg)],400);
     return $msg;
 }
 function field_ok(PDO $db,array $me,string $flash): never {
@@ -97,9 +98,9 @@ function field_ok(PDO $db,array $me,string $flash): never {
     redirect('./?admin=1');
 }
 function field_action(PDO $db,?array $me,string $action): string {
-    if(!$me){http_response_code(403);exit('Accès interdit.');}
+    if(!$me){http_response_code(403);exit(ct_t('Accès interdit.'));}
     $isAdmin=!empty($me['admin']);
-    if(in_array($action,['panel_save','panel_post','street_run'],true) && empty($me['map'])){http_response_code(403);exit('Accès interdit.');}
+    if(in_array($action,['panel_save','panel_post','street_run'],true) && empty($me['map'])){http_response_code(403);exit(ct_t('Accès interdit.'));}
     if($action==='panel_save'){
         $name=post('name');$address=post('address');$note=post('note');$date=post('posted_on');
         $lat=is_numeric($_POST['lat']??null)?(float)$_POST['lat']:999.0;
@@ -160,7 +161,7 @@ function field_action(PDO $db,?array $me,string $action): string {
         $id=(int)post('id');
         $q=$db->prepare('SELECT created_by,name FROM panels WHERE id=?');$q->execute([$id]);$row=$q->fetch();
         if(!$row) return field_fail('Panneau introuvable.');
-        if(!$isAdmin && $row['created_by']!==$me['login']){http_response_code(403);exit('Accès interdit.');}
+        if(!$isAdmin && $row['created_by']!==$me['login']){http_response_code(403);exit(ct_t('Accès interdit.'));}
         $db->prepare('DELETE FROM panel_postings WHERE panel_id=?')->execute([$id]);
         $db->prepare('DELETE FROM panels WHERE id=?')->execute([$id]);
         audit($db,$me['login'],'Panneau supprimé',$row['name']);
@@ -199,7 +200,7 @@ function field_action(PDO $db,?array $me,string $action): string {
         $id=(int)post('id');
         $q=$db->prepare('SELECT user_login,street FROM street_runs WHERE id=?');$q->execute([$id]);$row=$q->fetch();
         if(!$row) return field_fail('Sortie introuvable.');
-        if(!$isAdmin && $row['user_login']!==$me['login']){http_response_code(403);exit('Accès interdit.');}
+        if(!$isAdmin && $row['user_login']!==$me['login']){http_response_code(403);exit(ct_t('Accès interdit.'));}
         $db->prepare('DELETE FROM street_misses WHERE run_id=?')->execute([$id]);
         $db->prepare('DELETE FROM street_runs WHERE id=?')->execute([$id]);
         audit($db,$me['login'],'Passage supprimé',$row['street']);
@@ -211,7 +212,7 @@ function feature_action(PDO $db,?array $me,string $action): string {
     $map=isset($_POST['map'])?1:0;$admin=isset($_POST['admin'])?1:0;$chat=isset($_POST['chat'])?1:0;
     if(in_array($action,['panel_save','panel_post','panel_post_municipal','panel_delete','street_run','street_run_delete'],true)) return field_action($db,$me,$action);
     if($action==='send') {
-        if(!$me || !$me['chat']){http_response_code(403);exit('Accès interdit.');}
+        if(!$me || !$me['chat']){http_response_code(403);exit(ct_t('Accès interdit.'));}
         $body=post('body');if($body===''||strlen($body)>4000)return 'Message vide ou trop long.';
         $q=$db->prepare('INSERT INTO messages(author,label,body,created) SELECT ?,?,?,? WHERE (SELECT count(*) FROM messages WHERE author=? AND created>?)<12');$q->execute([$me['login'],$me['label'],$body,time(),$me['login'],time()-60]);
         if(!$q->rowCount())return 'Trop de messages. Réessaie dans une minute.';redirect('./?chat=1');
@@ -223,7 +224,7 @@ function feature_action(PDO $db,?array $me,string $action): string {
         $db->exec('BEGIN IMMEDIATE');try{$q=$db->prepare('SELECT * FROM invitations WHERE token=? AND expires>?');$q->execute([hash('sha256',$token),time()]);$i=$q->fetch();if(!$i){$db->exec('ROLLBACK');return 'Invitation expirée ou déjà utilisée.';}$q=$db->prepare('INSERT INTO users(login,label,password,map,admin,enabled,chat) VALUES(?,?,?,?,?,1,?)');$q->execute([$i['login'],$i['label'],password_hash($pass,PASSWORD_DEFAULT),$i['map'],$i['admin'],$i['chat']]);$q=$db->prepare('DELETE FROM invitations WHERE token=?');$q->execute([$i['token']]);audit($db,$i['login'],'Invitation utilisée',$i['login']);$db->exec('COMMIT');$_SESSION['flash']='Compte créé. Connecte-toi avec ton identifiant : '.$i['login'];redirect();}catch(Throwable $ex){$db->exec('ROLLBACK');return 'Impossible d’activer cette invitation.';}
     }
     if(in_array($action,['role','invite','revoke_invite'],true)) {
-        if(!$me||!$me['admin']){http_response_code(403);exit('Accès interdit.');}
+        if(!$me||!$me['admin']){http_response_code(403);exit(ct_t('Accès interdit.'));}
         if($action==='role'){$name=post('role_name');if($name===''||strlen($name)>80)return 'Nom de rôle invalide.';$q=$db->prepare('INSERT INTO roles(name,map,admin,chat) VALUES(?,?,?,?) ON CONFLICT(name) DO UPDATE SET map=excluded.map,admin=excluded.admin,chat=excluded.chat');$q->execute([$name,$map,$admin,$chat]);audit($db,$me['login'],'Préréglage de rôle enregistré',$name);$_SESSION['flash']='Rôle enregistré.';redirect('./?admin=1');}
         if($action==='revoke_invite'){$q=$db->prepare('DELETE FROM invitations WHERE login=?');$q->execute([post('login')]);audit($db,$me['login'],'Invitation révoquée',post('login'));redirect('./?admin=1');}
         $login=strtolower(post('login'));$label=post('label');if($login==='admin'||!preg_match('/^[a-z0-9][a-z0-9._-]{2,31}$/D',$login)||$label===''||strlen($label)>120)return 'Nom ou identifiant invalide.';

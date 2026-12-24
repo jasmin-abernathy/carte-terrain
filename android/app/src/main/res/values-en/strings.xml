@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_description">Connect to your private instance using its synchronization code or HTTPS address.</string>
+    <string name="setup_hint">CT1 code… or https://…</string>
+    <string name="verify_connect">Verify and connect</string>
+    <string name="confirm_server">Confirm server</string>
+    <string name="confirm_message">Check this address. You will then sign in with your usual account.</string>
+    <string name="cancel">Cancel</string>
+    <string name="connect">Connect</string>
+    <string name="back_map">Back to map</string>
+    <string name="setup_help">Find the code under “Android app” on the website. It does not contain a username or password.</string>
+    <string name="link_unavailable">External link unavailable.</string>
+    <string name="err_required">Address is required.</string>
+    <string name="err_code_length">Code is too long.</string>
+    <string name="err_code_invalid">Invalid synchronization code.</string>
+    <string name="err_address_length">Address is too long.</string>
+    <string name="err_address_invalid">Enter a valid HTTPS address without credentials or parameters.</string>
+    <string name="app_name">Carte Terrain</string>
+</resources>

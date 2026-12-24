@@ -2,26 +2,26 @@
 (async () => {
   const status = document.getElementById('status');
   const cfg=window.CarteTerrainConfig;
-  if(!cfg){if(status)status.textContent='Configuration de carte indisponible.';return;}
+  if(!cfg){if(status)status.textContent=ctT('Configuration de carte indisponible.');return;}
   const center=cfg.center,bounds=cfg.bounds;
   const within = p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) && p[0]>=bounds[0][0] && p[0]<=bounds[1][0] && p[1]>=bounds[0][1] && p[1]<=bounds[1][1];
   let theme = localStorage.getItem('map-theme') === 'dark' ? 'dark' : 'positron';
   let economy = localStorage.getItem('map-economy') === '1';
   const mapStyle = async () => {
     const response = await fetch(cfg.styles[theme==='dark'?'dark':'light'], {credentials:'omit', referrerPolicy:'no-referrer'});
-    if (!response.ok) throw new Error('Fond indisponible');
+    if (!response.ok) throw new Error(ctT('Fond indisponible'));
     const style=await response.json();
     style.layers=style.layers.filter(layer=>!['poi','housenumber','aerodrome_label','mountain_peak'].includes(layer['source-layer'])&&!/^(poi|housenumber)/i.test(layer.id));
     return style;
   };
   let borders;
   try {
-    if (!window.maplibregl) throw new Error('Bibliothèque indisponible');
+    if (!window.maplibregl) throw new Error(ctT('Bibliothèque indisponible'));
     const map = new maplibregl.Map({container:'map',style:await mapStyle(),center,zoom:cfg.zoom,maxBounds:bounds,minZoom:cfg.min_zoom,maxZoom:economy?cfg.economy_max_zoom:cfg.max_zoom,fadeDuration:economy?0:300,attributionControl:true});
     map.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
     const streetSelection=window.TerrainStreetSelection?.attach(map);
     map.on('load', () => {status.textContent='';});
-    map.on('error', () => {if (!map.isStyleLoaded()) status.textContent='Le fond de carte est momentanément indisponible.';});
+    map.on('error', () => {if (!map.isStyleLoaded()) status.textContent=ctT('Le fond de carte est momentanément indisponible.');});
     const on=(id,fn)=>document.getElementById(id)?.addEventListener('click',fn);
 
     // Inventaire municipal (lecture + marquage intervention). Couleurs : bleu à traiter, vert <7j, jaune ≥7j.
@@ -56,7 +56,7 @@
     function ensureMunicipalLayer(data){
       if(!municipalStyleReady&&!map.isStyleLoaded())return false;
       if(!map.getSource('municipal-panels')){
-        map.addSource('municipal-panels',{type:'geojson',data:data,attribution:cfg.inventory_attribution});
+        map.addSource('municipal-panels',{type:'geojson',data:data,attribution:cfg.inventory_attribution==='Inventaire public local'?ctT('Inventaire public local'):cfg.inventory_attribution});
       } else {
         map.getSource('municipal-panels').setData(data);
       }
@@ -104,13 +104,13 @@
               .finally(function(){panelsLoading=null;});
           }
           panelsData=await panelsLoading;
-          if(!panelsData||!Array.isArray(panelsData.features))throw new Error('GeoJSON invalide');
+          if(!panelsData||!Array.isArray(panelsData.features))throw new Error(ctT('GeoJSON invalide'));
         }
         // If the style is changing, the style.load/idle listeners will retry.
         if(panelsEnabled)displayPanels();
       }catch(err){
         console.error('panneaux',err);
-        status.textContent='Le calque des panneaux est indisponible.';
+        status.textContent=ctT('Le calque des panneaux est indisponible.');
       }
     }
     on('panels',function(){panelsEnabled=!panelsEnabled;localStorage.setItem('map-panels',panelsEnabled?'1':'0');updatePanels();});
@@ -120,15 +120,15 @@
     if(map.loaded())updatePanels();
 
     on('reset',()=>map.easeTo({center,zoom:cfg.zoom}));
-    on('theme',async()=>{theme=theme==='dark'?'positron':'dark';localStorage.setItem('map-theme',theme);try{const nextStyle=await mapStyle();municipalStyleReady=false;map.setStyle(nextStyle);}catch{municipalStyleReady=Boolean(map.isStyleLoaded());status.textContent='Thème indisponible.';}});
+    on('theme',async()=>{theme=theme==='dark'?'positron':'dark';localStorage.setItem('map-theme',theme);try{const nextStyle=await mapStyle();municipalStyleReady=false;map.setStyle(nextStyle);}catch{municipalStyleReady=Boolean(map.isStyleLoaded());status.textContent=ctT('Thème indisponible.');}});
     on('economy',()=>{economy=!economy;localStorage.setItem('map-economy',economy?'1':'0');map.setMaxZoom(economy?cfg.economy_max_zoom:cfg.max_zoom);document.getElementById('economy').setAttribute('aria-pressed',String(economy));});
     document.getElementById('economy')?.setAttribute('aria-pressed',String(economy));
     let marker;
-    function place(p,label){if(!within(p)){status.textContent='Ce lieu est en dehors de la zone.';return;}marker?.remove();const info=document.createElement('span');info.textContent=label;marker=new maplibregl.Marker({color:'#197969'}).setLngLat(p).setPopup(new maplibregl.Popup().setDOMContent(info)).addTo(map);map.easeTo({center:p,zoom:Math.min(16,map.getMaxZoom())});marker.togglePopup();status.textContent='';}
-    on('locate',()=>{if(!navigator.geolocation){status.textContent='Géolocalisation indisponible.';return;}navigator.geolocation.getCurrentPosition(p=>place([p.coords.longitude,p.coords.latitude],'Ma position (locale)'),()=>{status.textContent='Position indisponible ou autorisation refusée.';},{enableHighAccuracy:false,timeout:12000,maximumAge:60000});});
-    function displayBorders(){if(!borders||(!municipalStyleReady&&!map.isStyleLoaded())||map.getSource('communes'))return;map.addSource('communes',{type:'geojson',data:borders,attribution:'Découpage administratif · geo.api.gouv.fr'});map.addLayer({id:'communes-fill',type:'fill',source:'communes',paint:{'fill-color':'#159980','fill-opacity':0.055}});map.addLayer({id:'communes-line',type:'line',source:'communes',paint:{'line-color':'#14927f','line-width':2,'line-dasharray':[2,2]}});}
+    function place(p,label){if(!within(p)){status.textContent=ctT('Ce lieu est en dehors de la zone.');return;}marker?.remove();const info=document.createElement('span');info.textContent=label;marker=new maplibregl.Marker({color:'#197969'}).setLngLat(p).setPopup(new maplibregl.Popup().setDOMContent(info)).addTo(map);map.easeTo({center:p,zoom:Math.min(16,map.getMaxZoom())});marker.togglePopup();status.textContent='';}
+    on('locate',()=>{if(!navigator.geolocation){status.textContent=ctT('Géolocalisation indisponible.');return;}navigator.geolocation.getCurrentPosition(p=>place([p.coords.longitude,p.coords.latitude],ctT('Ma position (locale)')),()=>{status.textContent=ctT('Position indisponible ou autorisation refusée.');},{enableHighAccuracy:false,timeout:12000,maximumAge:60000});});
+    function displayBorders(){if(!borders||(!municipalStyleReady&&!map.isStyleLoaded())||map.getSource('communes'))return;map.addSource('communes',{type:'geojson',data:borders,attribution:ctT('Découpage administratif · geo.api.gouv.fr')});map.addLayer({id:'communes-fill',type:'fill',source:'communes',paint:{'fill-color':'#159980','fill-opacity':0.055}});map.addLayer({id:'communes-line',type:'line',source:'communes',paint:{'line-color':'#14927f','line-width':2,'line-dasharray':[2,2]}});}
     map.on('style.load',()=>{municipalStyleReady=true;displayBorders();if(panelsData&&panelsEnabled)displayPanels();if(typeof field!=='undefined'&&field){paintField();paintBoitedStreets();}});
-    on('boundaries',async()=>{if(!cfg.epci){status.textContent='Aucun périmètre administratif configuré.';return;}try{if(borders){borders=null;if(map.getLayer('communes-line'))map.removeLayer('communes-line');if(map.getLayer('communes-fill'))map.removeLayer('communes-fill');if(map.getSource('communes'))map.removeSource('communes');document.getElementById('boundaries').setAttribute('aria-pressed','false');return;}const r=await fetch(cfg.communes_url+'?'+new URLSearchParams({codeEpci:cfg.epci,format:'geojson',geometry:'contour',fields:'nom,code'}));if(!r.ok)throw Error();borders=await r.json();displayBorders();document.getElementById('boundaries').setAttribute('aria-pressed','true');}catch{status.textContent='Limites administratives momentanément indisponibles.';}});
+    on('boundaries',async()=>{if(!cfg.epci){status.textContent=ctT('Aucun périmètre administratif configuré.');return;}try{if(borders){borders=null;if(map.getLayer('communes-line'))map.removeLayer('communes-line');if(map.getLayer('communes-fill'))map.removeLayer('communes-fill');if(map.getSource('communes'))map.removeSource('communes');document.getElementById('boundaries').setAttribute('aria-pressed','false');return;}const r=await fetch(cfg.communes_url+'?'+new URLSearchParams({codeEpci:cfg.epci,format:'geojson',geometry:'contour',fields:'nom,code'}));if(!r.ok)throw Error();borders=await r.json();displayBorders();document.getElementById('boundaries').setAttribute('aria-pressed','true');}catch{status.textContent=ctT('Limites administratives momentanément indisponibles.');}});
     const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
     const sheet=document.getElementById('sheet');
     let field={panels:[],runs:[],municipal:{},admin:false,me:''}, showPanels=true, showRuns=true, placing=false, fieldBound=false;
@@ -136,7 +136,7 @@
     function closeSheet(){if(!sheet)return;sheet.hidden=true;sheet.replaceChildren();}
     function openSheet(node){if(!sheet)return;sheet.replaceChildren(node);sheet.hidden=false;sheet.scrollIntoView({block:'nearest'});}
     function label(text,control){const l=document.createElement('label');l.append(document.createTextNode(text),control);return l;}
-    async function fieldPost(action,fields){const body=new URLSearchParams();body.set('csrf',document.getElementById('field-csrf').value);body.set('action',action);body.set('ajax','1');for(const [k,v] of Object.entries(fields)){if(Array.isArray(v))v.forEach(item=>body.append(k,item));else body.set(k,v==null?'':String(v));}const r=await fetch('./',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});let data={};try{data=await r.json();}catch{data={};}if(!r.ok||data.error)throw new Error(data.error||'Enregistrement impossible.');return data.field;}
+    async function fieldPost(action,fields){const body=new URLSearchParams();body.set('csrf',document.getElementById('field-csrf').value);body.set('action',action);body.set('ajax','1');for(const [k,v] of Object.entries(fields)){if(Array.isArray(v))v.forEach(item=>body.append(k,item));else body.set(k,v==null?'':String(v));}const r=await fetch('./',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});let data={};try{data=await r.json();}catch{data={};}if(!r.ok||data.error)throw new Error(data.error||ctT('Enregistrement impossible.'));return data.field;}
     function paintField(){if(!municipalStyleReady&&!map.isStyleLoaded())return;const panels={type:'FeatureCollection',features:field.panels.filter(p=>!p.municipal_id).map(p=>({type:'Feature',geometry:{type:'Point',coordinates:[p.lng,p.lat]},properties:{id:p.id,status:ageStatus(p.posted_on)}}))};const runs={type:'FeatureCollection',features:field.runs.map(r=>({type:'Feature',geometry:{type:'Point',coordinates:[r.lng,r.lat]},properties:{id:r.id}}))};if(!map.getSource('panels')){map.addSource('panels',{type:'geojson',data:panels});map.addLayer({id:'panels-circle',type:'circle',source:'panels',paint:{'circle-radius':8,'circle-color':['match',['to-number',['get','status']],1,'#197969',2,'#d4a017','#8d9488'],'circle-stroke-width':2,'circle-stroke-color':'#ffffff'}});map.addSource('runs',{type:'geojson',data:runs});map.addLayer({id:'runs-circle',type:'circle',source:'runs',paint:{'circle-radius':7,'circle-color':'#c47b16','circle-stroke-width':2,'circle-stroke-color':'#ffffff'}});}else{map.getSource('panels').setData(panels);map.getSource('runs').setData(runs);}if(map.getLayer('panels-circle'))map.setLayoutProperty('panels-circle','visibility',showPanels?'visible':'none');applyPanelStatusFilter();if(map.getLayer('runs-circle'))map.setLayoutProperty('runs-circle','visibility',showRuns?'visible':'none');if(!fieldBound){fieldBound=true;map.on('click','panels-circle',ev=>{if(streetSelection?.active)return;const p=panelById.get(Number(ev.features?.[0]?.properties?.id));if(p)openPanel(p);});map.on('click','runs-circle',ev=>{if(streetSelection?.active)return;const r=runById.get(Number(ev.features?.[0]?.properties?.id));if(r)openRun(r);});for(const id of ['panels-circle','runs-circle']){map.on('mouseenter',id,()=>{map.getCanvas().style.cursor='pointer';});map.on('mouseleave',id,()=>{map.getCanvas().style.cursor='';});}}}
     let boitedMoveBound = false;
     function paintBoitedStreets(){
@@ -218,7 +218,7 @@
         map.setPaintProperty('boited-streets-mark', 'circle-color', color);
       }
     }
-    function renderRuns(){const box=document.getElementById('runs-list');if(!box)return;box.replaceChildren();if(!field.runs.length){box.textContent='Aucun passage pour l’instant.';return;}for(const r of field.runs){const b=document.createElement('button');b.type='button';const extra=r.misses.length?' · '+r.misses.length+' inaccessible'+(r.misses.length>1?'s':''):'';b.textContent=r.run_on+' · '+r.street+' ('+r.commune+') — '+r.user_label+extra;b.addEventListener('click',()=>{openRun(r);map.easeTo({center:[r.lng,r.lat],zoom:Math.min(15,map.getMaxZoom())});});box.append(b);}}
+    function renderRuns(){const box=document.getElementById('runs-list');if(!box)return;box.replaceChildren();if(!field.runs.length){box.textContent=ctT('Aucun passage pour l’instant.');return;}for(const r of field.runs){const b=document.createElement('button');b.type='button';const extra=r.misses.length?' · '+r.misses.length+(document.documentElement.lang==='en'?' inaccessible':(' inaccessible'+(r.misses.length>1?'s':''))):'';b.textContent=r.run_on+' · '+r.street+' ('+r.commune+') — '+r.user_label+extra;b.addEventListener('click',()=>{openRun(r);map.easeTo({center:[r.lng,r.lat],zoom:Math.min(15,map.getMaxZoom())});});box.append(b);}}
     const TERRITORY_COMMUNES=cfg.communes||[];
     function renderStreetsSummary(){
       const box = document.getElementById('streets-list');
@@ -229,7 +229,7 @@
       const communes = [...new Set([...TERRITORY_COMMUNES, ...summary.map(s => s.commune).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'fr', {sensitivity:'base'}));
       if (sel && document.activeElement !== sel) {
         const keep = sel.value;
-        sel.replaceChildren(new Option('Toutes', ''));
+        sel.replaceChildren(new Option(ctT('Toutes'), ''));
         for (const c of communes) sel.append(new Option(c, c));
         if (communes.includes(keep)) sel.value = keep;
       }
@@ -242,13 +242,13 @@
       });
       box.replaceChildren();
       if (!rows.length) {
-        box.textContent = summary.length ? 'Aucune rue pour ce filtre.' : 'Aucune rue parcourue pour l’instant.';
+        box.textContent = summary.length ? ctT('Aucune rue pour ce filtre.') : ctT('Aucune rue parcourue pour l’instant.');
         return;
       }
       for (const s of rows) {
         const b = document.createElement('button');
         b.type = 'button';
-        b.textContent = s.street + ' · ' + s.commune + ' — dernier : ' + s.last_on;
+        b.textContent = s.street + ' · ' + s.commune + ctT(' — dernier : ') + s.last_on;
         b.addEventListener('click', () => {
           map.easeTo({center: [s.lng, s.lat], zoom: Math.min(15, map.getMaxZoom())});
           const run = field.runs.find(r => r.street === s.street && r.commune === s.commune && r.run_on === s.last_on);
@@ -261,44 +261,44 @@
 
     function openMunicipal(p){
       const form=document.createElement('form');form.className='sheet-form';
-      const title=document.createElement('strong');title.textContent=(p.address||'Panneau')+(p.city?' · '+p.city:'');form.append(title);
+      const title=document.createElement('strong');title.textContent=(p.address||ctT('Panneau'))+(p.city?' · '+p.city:'');form.append(title);
       if(p.detail){const d=document.createElement('p');d.textContent=p.detail;form.append(d);}
-      const prec=document.createElement('p');prec.textContent=p.precision==='municipale'?'Coordonnée issue de la carte municipale.':'Position indicative (géocodage de l’adresse).';form.append(prec);
-      if(p.source&&/^https:\/\//i.test(p.source)){const a=document.createElement('a');a.href=p.source;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Source municipale';form.append(a);}
+      const prec=document.createElement('p');prec.textContent=p.precision==='municipale'?ctT('Coordonnée issue de la carte municipale.'):ctT('Position indicative (géocodage de l’adresse).');form.append(prec);
+      if(p.source&&/^https:\/\//i.test(p.source)){const a=document.createElement('a');a.href=p.source;a.target='_blank';a.rel='noopener noreferrer';a.textContent=ctT('Source municipale');form.append(a);}
       const state=document.createElement('p');
-      if(p.posted_on){const age=daysSince(p.posted_on);state.textContent='Dernier intervention : '+p.posted_on+' · '+(p.posted_label||'')+(p.post_note?' — '+p.post_note:'')+(age!==null?' ('+age+' j)':'');}
-      else state.textContent='Aucune intervention.';
+      if(p.posted_on){const age=daysSince(p.posted_on);state.textContent=ctT('Dernier intervention : ')+p.posted_on+' · '+(p.posted_label||'')+(p.post_note?' — '+p.post_note:'')+(age!==null?' ('+age+ctT(' j)'):'');}
+      else state.textContent=ctT('Aucune intervention.');
       form.append(state);
       const date=document.createElement('input');date.type='date';date.required=true;date.value=today();
-      const note=document.createElement('input');note.type='text';note.maxLength=500;note.placeholder='Note facultative';
-      form.append(label('Intervention le',date),label('Note',note));
+      const note=document.createElement('input');note.type='text';note.maxLength=500;note.placeholder=ctT('Note facultative');
+      form.append(label(ctT('Intervention le'),date),label('Note',note));
       const row=document.createElement('div');row.className='sheet-actions';
-      const save=document.createElement('button');save.type='submit';save.textContent='Enregistrer le intervention';
-      const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Fermer';cancel.addEventListener('click',closeSheet);
+      const save=document.createElement('button');save.type='submit';save.textContent=ctT('Enregistrer le intervention');
+      const cancel=document.createElement('button');cancel.type='button';cancel.textContent=ctT('Fermer');cancel.addEventListener('click',closeSheet);
       row.append(save,cancel);form.append(row);
       form.addEventListener('submit',async ev=>{
         ev.preventDefault();save.disabled=true;
         try{
           applyField(await fieldPost('panel_post_municipal',{
-            municipal_id:p.id,name:(p.address||'Panneau')+(p.city?' · '+p.city:''),address:[p.address,p.detail].filter(Boolean).join(' — '),
+            municipal_id:p.id,name:(p.address||ctT('Panneau'))+(p.city?' · '+p.city:''),address:[p.address,p.detail].filter(Boolean).join(' — '),
             lat:p.lat,lng:p.lng,posted_on:date.value,note:note.value.trim()
           }));
-          closeSheet();status.textContent='Intervention enregistré.';
+          closeSheet();status.textContent=ctT('Intervention enregistré.');
         }catch(err){status.textContent=err.message;save.disabled=false;}
       });
       openSheet(form);
     }
 
-    function openPanel(p){const form=document.createElement('form');form.className='sheet-form';const title=document.createElement('strong');title.textContent=p.name;form.append(title);if(p.address){const a=document.createElement('p');a.textContent=p.address;form.append(a);}const state=document.createElement('p');state.textContent=p.posted_on?('Dernier intervention : '+p.posted_on+' · '+(p.posted_label||p.posted_by)+(p.post_note?' — '+p.post_note:'')):'Aucune intervention.';form.append(state);const date=document.createElement('input');date.type='date';date.required=true;date.value=today();const note=document.createElement('input');note.type='text';note.maxLength=500;note.placeholder='Note facultative';form.append(label('Intervention le',date),label('Note',note));const row=document.createElement('div');row.className='sheet-actions';const save=document.createElement('button');save.type='submit';save.textContent='Enregistrer le intervention';const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Fermer';cancel.addEventListener('click',closeSheet);row.append(save,cancel);if(field.admin||p.mine){const del=document.createElement('button');del.type='button';del.textContent='Supprimer le panneau';del.addEventListener('click',async()=>{if(!confirm('Supprimer ce point et ses interventions ?'))return;try{applyField(await fieldPost('panel_delete',{id:p.id}));closeSheet();status.textContent='Panneau supprimé.';}catch(err){status.textContent=err.message;}});row.append(del);}form.append(row);form.addEventListener('submit',async ev=>{ev.preventDefault();save.disabled=true;try{applyField(await fieldPost('panel_post',{id:p.id,posted_on:date.value,note:note.value.trim()}));closeSheet();status.textContent='Intervention enregistré.';}catch(err){status.textContent=err.message;save.disabled=false;}});openSheet(form);}
-    function openNewPanel(lngLat){if(!within([lngLat.lng,lngLat.lat])){status.textContent='Ce lieu est en dehors de la zone.';return;}const form=document.createElement('form');form.className='sheet-form';const title=document.createElement('strong');title.textContent='Nouveau panneau';form.append(title);const name=document.createElement('input');name.required=true;name.maxLength=120;name.placeholder='Nom du lieu';const address=document.createElement('input');address.maxLength=200;address.placeholder='Adresse, facultatif';const date=document.createElement('input');date.type='date';date.value=today();const note=document.createElement('input');note.type='text';note.maxLength=500;note.placeholder='Note facultative';form.append(label('Nom',name),label('Adresse',address),label('Intervention le (vide si pas encore)',date),label('Note',note));const row=document.createElement('div');row.className='sheet-actions';const save=document.createElement('button');save.type='submit';save.textContent='Enregistrer';const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Annuler';cancel.addEventListener('click',closeSheet);row.append(save,cancel);form.append(row);form.addEventListener('submit',async ev=>{ev.preventDefault();save.disabled=true;try{applyField(await fieldPost('panel_save',{name:name.value.trim(),address:address.value.trim(),lat:lngLat.lat,lng:lngLat.lng,posted_on:date.value,note:note.value.trim()}));placing=false;document.getElementById('panel-add')?.setAttribute('aria-pressed','false');closeSheet();status.textContent='Panneau enregistré.';}catch(err){status.textContent=err.message;save.disabled=false;}});openSheet(form);map.easeTo({center:[lngLat.lng,lngLat.lat],zoom:Math.min(16,map.getMaxZoom())});}
-    function openRun(r){const form=document.createElement('form');form.className='sheet-form';const title=document.createElement('strong');title.textContent=r.street+' · '+r.commune;form.append(title);const state=document.createElement('p');state.textContent='Passage le '+r.run_on+' · '+r.user_label+(r.note?' — '+r.note:'');form.append(state);if(r.misses.length){const ul=document.createElement('ul');for(const m of r.misses){const li=document.createElement('li');li.textContent=m;ul.append(li);}form.append(ul);}else{const ok=document.createElement('p');ok.textContent='Aucune adresse inaccessible signalée.';form.append(ok);}const row=document.createElement('div');row.className='sheet-actions';const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Fermer';cancel.addEventListener('click',closeSheet);row.append(cancel);if(field.admin||r.mine){const del=document.createElement('button');del.type='button';del.textContent='Supprimer ce passage';del.addEventListener('click',async()=>{if(!confirm('Supprimer ce passage ?'))return;try{applyField(await fieldPost('street_run_delete',{id:r.id}));closeSheet();status.textContent='Passage supprimé.';}catch(err){status.textContent=err.message;}});row.append(del);}form.append(row);openSheet(form);}
-    function openRunForm(seed){const form=document.createElement('form');form.className='sheet-form';const title=document.createElement('strong');title.textContent='Enregistrer un passage';form.append(title);const street=document.createElement('input');street.required=true;street.maxLength=160;street.value=seed.street||'';const commune=document.createElement('input');commune.required=true;commune.maxLength=120;commune.value=seed.commune||'';if(!commune.value&&Number.isFinite(+seed.lat)&&Number.isFinite(+seed.lng)){commune.placeholder='Commune…';const u=new URL(cfg.communes_url);u.search=new URLSearchParams({lat:String(seed.lat),lon:String(seed.lng),fields:'nom',format:'json',geometry:'centre'});fetch(u,{credentials:'omit',referrerPolicy:'no-referrer'}).then(r=>r.ok?r.json():[]).then(a=>{const nom=a&&a[0]&&a[0].nom;if(nom&&document.activeElement!==commune&&!commune.value)commune.value=nom;}).catch(()=>{});}const date=document.createElement('input');date.type='date';date.required=true;date.value=today();const note=document.createElement('input');note.type='text';note.maxLength=500;note.placeholder='Note facultative';const misses=document.createElement('div');misses.className='miss-list';function addMiss(value){const line=document.createElement('div');line.className='miss-line';const input=document.createElement('input');input.type='text';input.maxLength=160;input.placeholder='Adresse inaccessible';input.value=value||'';const rm=document.createElement('button');rm.type='button';rm.textContent='Retirer';rm.addEventListener('click',()=>line.remove());line.append(input,rm);misses.append(line);}addMiss('');form.append(label('Rue',street),label('Commune',commune),label('Passage le',date),label('Note',note),misses);const add=document.createElement('button');add.type='button';add.textContent='Ajouter une adresse inaccessible';add.addEventListener('click',()=>addMiss(''));const row=document.createElement('div');row.className='sheet-actions';const save=document.createElement('button');save.type='submit';save.textContent='Enregistrer le passage';const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Annuler';cancel.addEventListener('click',closeSheet);row.append(save,cancel);form.append(add,row);form.addEventListener('submit',async ev=>{ev.preventDefault();const miss=[...misses.querySelectorAll('input')].map(i=>i.value.trim()).filter(Boolean);save.disabled=true;try{applyField(await fieldPost('street_run',{street:street.value.trim(),commune:commune.value.trim(),lat:seed.lat,lng:seed.lng,run_on:date.value,note:note.value.trim(),'miss[]':miss}));closeSheet();document.getElementById('results')?.replaceChildren();status.textContent='Passage enregistré.';}catch(err){status.textContent=err.message;save.disabled=false;}});openSheet(form);if(within([seed.lng,seed.lat]))map.easeTo({center:[seed.lng,seed.lat],zoom:Math.min(15,map.getMaxZoom())});}
+    function openPanel(p){const form=document.createElement('form');form.className='sheet-form';const title=document.createElement('strong');title.textContent=p.name;form.append(title);if(p.address){const a=document.createElement('p');a.textContent=p.address;form.append(a);}const state=document.createElement('p');state.textContent=p.posted_on?(ctT('Dernier intervention : ')+p.posted_on+' · '+(p.posted_label||p.posted_by)+(p.post_note?' — '+p.post_note:'')):ctT('Aucune intervention.');form.append(state);const date=document.createElement('input');date.type='date';date.required=true;date.value=today();const note=document.createElement('input');note.type='text';note.maxLength=500;note.placeholder=ctT('Note facultative');form.append(label(ctT('Intervention le'),date),label('Note',note));const row=document.createElement('div');row.className='sheet-actions';const save=document.createElement('button');save.type='submit';save.textContent=ctT('Enregistrer le intervention');const cancel=document.createElement('button');cancel.type='button';cancel.textContent=ctT('Fermer');cancel.addEventListener('click',closeSheet);row.append(save,cancel);if(field.admin||p.mine){const del=document.createElement('button');del.type='button';del.textContent=ctT('Supprimer le panneau');del.addEventListener('click',async()=>{if(!confirm(ctT('Supprimer ce point et ses interventions ?')))return;try{applyField(await fieldPost('panel_delete',{id:p.id}));closeSheet();status.textContent=ctT('Panneau supprimé.');}catch(err){status.textContent=err.message;}});row.append(del);}form.append(row);form.addEventListener('submit',async ev=>{ev.preventDefault();save.disabled=true;try{applyField(await fieldPost('panel_post',{id:p.id,posted_on:date.value,note:note.value.trim()}));closeSheet();status.textContent=ctT('Intervention enregistré.');}catch(err){status.textContent=err.message;save.disabled=false;}});openSheet(form);}
+    function openNewPanel(lngLat){if(!within([lngLat.lng,lngLat.lat])){status.textContent=ctT('Ce lieu est en dehors de la zone.');return;}const form=document.createElement('form');form.className='sheet-form';const title=document.createElement('strong');title.textContent=ctT('Nouveau panneau');form.append(title);const name=document.createElement('input');name.required=true;name.maxLength=120;name.placeholder=ctT('Nom du lieu');const address=document.createElement('input');address.maxLength=200;address.placeholder=ctT('Adresse, facultatif');const date=document.createElement('input');date.type='date';date.value=today();const note=document.createElement('input');note.type='text';note.maxLength=500;note.placeholder=ctT('Note facultative');form.append(label(ctT('Nom'),name),label(ctT('Adresse'),address),label(ctT('Intervention le (vide si pas encore)'),date),label('Note',note));const row=document.createElement('div');row.className='sheet-actions';const save=document.createElement('button');save.type='submit';save.textContent=ctT('Enregistrer');const cancel=document.createElement('button');cancel.type='button';cancel.textContent=ctT('Annuler');cancel.addEventListener('click',closeSheet);row.append(save,cancel);form.append(row);form.addEventListener('submit',async ev=>{ev.preventDefault();save.disabled=true;try{applyField(await fieldPost('panel_save',{name:name.value.trim(),address:address.value.trim(),lat:lngLat.lat,lng:lngLat.lng,posted_on:date.value,note:note.value.trim()}));placing=false;document.getElementById('panel-add')?.setAttribute('aria-pressed','false');closeSheet();status.textContent=ctT('Panneau enregistré.');}catch(err){status.textContent=err.message;save.disabled=false;}});openSheet(form);map.easeTo({center:[lngLat.lng,lngLat.lat],zoom:Math.min(16,map.getMaxZoom())});}
+    function openRun(r){const form=document.createElement('form');form.className='sheet-form';const title=document.createElement('strong');title.textContent=r.street+' · '+r.commune;form.append(title);const state=document.createElement('p');state.textContent=ctT('Passage le ')+r.run_on+' · '+r.user_label+(r.note?' — '+r.note:'');form.append(state);if(r.misses.length){const ul=document.createElement('ul');for(const m of r.misses){const li=document.createElement('li');li.textContent=m;ul.append(li);}form.append(ul);}else{const ok=document.createElement('p');ok.textContent=ctT('Aucune adresse inaccessible signalée.');form.append(ok);}const row=document.createElement('div');row.className='sheet-actions';const cancel=document.createElement('button');cancel.type='button';cancel.textContent=ctT('Fermer');cancel.addEventListener('click',closeSheet);row.append(cancel);if(field.admin||r.mine){const del=document.createElement('button');del.type='button';del.textContent=ctT('Supprimer ce passage');del.addEventListener('click',async()=>{if(!confirm(ctT('Supprimer ce passage ?')))return;try{applyField(await fieldPost('street_run_delete',{id:r.id}));closeSheet();status.textContent=ctT('Passage supprimé.');}catch(err){status.textContent=err.message;}});row.append(del);}form.append(row);openSheet(form);}
+    function openRunForm(seed){const form=document.createElement('form');form.className='sheet-form';const title=document.createElement('strong');title.textContent=ctT('Enregistrer un passage');form.append(title);const street=document.createElement('input');street.required=true;street.maxLength=160;street.value=seed.street||'';const commune=document.createElement('input');commune.required=true;commune.maxLength=120;commune.value=seed.commune||'';if(!commune.value&&Number.isFinite(+seed.lat)&&Number.isFinite(+seed.lng)){commune.placeholder=ctT('Commune…');const u=new URL(cfg.communes_url);u.search=new URLSearchParams({lat:String(seed.lat),lon:String(seed.lng),fields:'nom',format:'json',geometry:'centre'});fetch(u,{credentials:'omit',referrerPolicy:'no-referrer'}).then(r=>r.ok?r.json():[]).then(a=>{const nom=a&&a[0]&&a[0].nom;if(nom&&document.activeElement!==commune&&!commune.value)commune.value=nom;}).catch(()=>{});}const date=document.createElement('input');date.type='date';date.required=true;date.value=today();const note=document.createElement('input');note.type='text';note.maxLength=500;note.placeholder=ctT('Note facultative');const misses=document.createElement('div');misses.className='miss-list';function addMiss(value){const line=document.createElement('div');line.className='miss-line';const input=document.createElement('input');input.type='text';input.maxLength=160;input.placeholder=ctT('Adresse inaccessible');input.value=value||'';const rm=document.createElement('button');rm.type='button';rm.textContent=ctT('Retirer');rm.addEventListener('click',()=>line.remove());line.append(input,rm);misses.append(line);}addMiss('');form.append(label(ctT('Rue'),street),label(ctT('Commune'),commune),label(ctT('Passage le'),date),label('Note',note),misses);const add=document.createElement('button');add.type='button';add.textContent=ctT('Ajouter une adresse inaccessible');add.addEventListener('click',()=>addMiss(''));const row=document.createElement('div');row.className='sheet-actions';const save=document.createElement('button');save.type='submit';save.textContent=ctT('Enregistrer le passage');const cancel=document.createElement('button');cancel.type='button';cancel.textContent=ctT('Annuler');cancel.addEventListener('click',closeSheet);row.append(save,cancel);form.append(add,row);form.addEventListener('submit',async ev=>{ev.preventDefault();const miss=[...misses.querySelectorAll('input')].map(i=>i.value.trim()).filter(Boolean);save.disabled=true;try{applyField(await fieldPost('street_run',{street:street.value.trim(),commune:commune.value.trim(),lat:seed.lat,lng:seed.lng,run_on:date.value,note:note.value.trim(),'miss[]':miss}));closeSheet();document.getElementById('results')?.replaceChildren();status.textContent=ctT('Passage enregistré.');}catch(err){status.textContent=err.message;save.disabled=false;}});openSheet(form);if(within([seed.lng,seed.lat]))map.easeTo({center:[seed.lng,seed.lat],zoom:Math.min(15,map.getMaxZoom())});}
     on('panels-toggle',()=>{showPanels=!showPanels;document.getElementById('panels-toggle').setAttribute('aria-pressed',String(showPanels));paintField();});
     on('runs-toggle',()=>{showRuns=!showRuns;document.getElementById('runs-toggle').setAttribute('aria-pressed',String(showRuns));paintField();paintBoitedStreets();});
-    on('panel-add',()=>{streetSelection?.setActive(false);placing=!placing;document.getElementById('panel-add').setAttribute('aria-pressed',String(placing));status.textContent=placing?'Clique sur la carte pour placer le panneau.':'';if(!placing)closeSheet();});
+    on('panel-add',()=>{streetSelection?.setActive(false);placing=!placing;document.getElementById('panel-add').setAttribute('aria-pressed',String(placing));status.textContent=placing?ctT('Clique sur la carte pour placer le panneau.'):'';if(!placing)closeSheet();});
     map.on('click',ev=>{if(!placing)return;const layers=['panels-circle','runs-circle'].filter(id=>map.getLayer(id));if(layers.length&&map.queryRenderedFeatures(ev.point,{layers}).length)return;openNewPanel(ev.lngLat);});
     map.on('load',()=>{loadField();if(cfg.epci)setTimeout(()=>loadCommuneAreas(),8000);});
-    async function loadField(){try{const r=await fetch('./?field=1',{cache:'no-store',credentials:'same-origin'});if(!r.ok)throw Error();applyField(await r.json());}catch{status.textContent='Panneaux et passages momentanément indisponibles.';}}
+    async function loadField(){try{const r=await fetch('./?field=1',{cache:'no-store',credentials:'same-origin'});if(!r.ok)throw Error();applyField(await r.json());}catch{status.textContent=ctT('Panneaux et passages momentanément indisponibles.');}}
     const searchCache=new Map();
     let liveSearch=null, searchTimer=0;
     function searchKey(q){return String(q||'').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();}
@@ -344,7 +344,7 @@
         if(street){
           const s=document.createElement('button');
           s.type='button';
-          s.textContent='Enregistrer un passage';
+          s.textContent=ctT('Enregistrer un passage');
           s.addEventListener('click',()=>{
             const lng=f.geometry.coordinates[0], lat=f.geometry.coordinates[1], city=f.properties.city||'';
             if(!openBoitageAdd({street,commune:city,lng,lat})) openRunForm({street,commune:city,lng,lat});
@@ -353,7 +353,7 @@
         }
         results.append(row);
       }
-      if(!features.length) results.append(searchPending('Aucun résultat dans la zone.', false));
+      if(!features.length) results.append(searchPending(ctT('Aucun résultat dans la zone.'), false));
     }
     document.getElementById('query')?.addEventListener('input',()=>{
       const q=document.getElementById('query').value.trim();
@@ -367,23 +367,23 @@
       const q=document.getElementById('query').value.trim(), results=document.getElementById('results');
       const button=ev.currentTarget.querySelector('button');
       if(button?.disabled) return;
-      const label=button?button.textContent:'Rechercher';
+      const label=button?button.textContent:ctT('Rechercher');
       results.replaceChildren();
       if(q.length<3) return;
       const known=searchCache.has(searchKey(q));
       if(!known){
-        results.append(searchPending('Recherche de la rue…', true));
-        if(button){button.disabled=true;button.setAttribute('aria-busy','true');button.textContent='Recherche…';}
+        results.append(searchPending(ctT('Recherche de la rue…'), true));
+        if(button){button.disabled=true;button.setAttribute('aria-busy','true');button.textContent=ctT('Recherche…');}
       }
-      status.textContent=known?'':'Recherche…';
+      status.textContent=known?'':ctT('Recherche…');
       try{
         const features=await fetchStreets(q);
         renderSearchResults(results, features);
-        status.textContent=features.length?'':'Aucun résultat dans la zone.';
+        status.textContent=features.length?'':ctT('Aucun résultat dans la zone.');
       }catch(err){
         if(err&&err.name==='AbortError'){results.replaceChildren();status.textContent='';return;}
-        results.replaceChildren(searchPending('Recherche indisponible.', false));
-        status.textContent='Recherche indisponible.';
+        results.replaceChildren(searchPending(ctT('Recherche indisponible.'), false));
+        status.textContent=ctT('Recherche indisponible.');
       }finally{
         if(button){button.disabled=false;button.removeAttribute('aria-busy');button.textContent=label;}
       }
@@ -463,18 +463,18 @@
         if(busy){const mark=document.createElement('i');mark.setAttribute('aria-hidden','true');info.append(mark);}
         info.append(document.createTextNode(text));
       };
-      const prefix='Rue sélectionnée : '+(seed.street||'');
-      showInfo(prefix+' · recherche de la commune…', !seed.commune);
+      const prefix=ctT('Rue sélectionnée : ')+(seed.street||'');
+      showInfo(prefix+ctT(' · recherche de la commune…'), !seed.commune);
       const applyCommune=name=>{
         if(!name||token!==communeToken||streetInput.value!==(seed.street||'')) return false;
         const ok=setCommuneSelect(communeInput, name);
         const filter=document.getElementById('streets-commune');
         if(filter&&setCommuneSelect(filter, name)&&typeof renderStreetsSummary==='function') renderStreetsSummary();
         const last=(field.streets_summary||[]).find(x=>nameKey(x.street)===nameKey(seed.street)&&nameKey(x.commune)===nameKey(name));
-        showInfo(prefix+' · '+name+(last?' · dernier passage '+last.last_on:' · pas encore parcourue'), false);
+        showInfo(prefix+' · '+name+(last?ctT(' · dernier passage ')+last.last_on:ctT(' · pas encore parcourue')), false);
         return ok;
       };
-      const finishUnknown=()=>{if(token===communeToken)showInfo(prefix+' · choisis la commune.',false);};
+      const finishUnknown=()=>{if(token===communeToken)showInfo(prefix+ctT(' · choisis la commune.'),false);};
       if(seed.commune) applyCommune(seed.commune);
       else {
         if(!repeat) communeInput.value='';
@@ -510,5 +510,5 @@
     });
     document.getElementById('streets-commune')?.addEventListener('change', renderStreetsSummary);
     document.getElementById('streets-query')?.addEventListener('input', renderStreetsSummary);
-  } catch {status.textContent='Impossible de charger la carte. Vérifie ta connexion puis actualise la page.';}
+  } catch {status.textContent=ctT('Impossible de charger la carte. Vérifie ta connexion puis actualise la page.');}
 })();

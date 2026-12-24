@@ -80,7 +80,7 @@
       active=Boolean(value);
       button?.setAttribute('aria-pressed',String(active));
       if(active){
-        ensure();map.getCanvas().style.cursor='crosshair';say(map.getZoom()<12?'Zoome un peu, puis touche une rue nommée.':'Touche une rue nommée.');
+        ensure();map.getCanvas().style.cursor='crosshair';say(map.getZoom()<12?ctT('Zoome un peu, puis touche une rue nommée.'):ctT('Touche une rue nommée.'));
       }else{
         clear();if(map.getLayer(HIT))map.setLayoutProperty(HIT,'visibility','none');
         if(map.getLayer(LINE))map.setLayoutProperty(LINE,'visibility','none');
@@ -92,18 +92,18 @@
     map.on('idle',()=>{if(active&&(!map.getLayer(HIT)||!map.getLayer(LINE)))ensure();});
     function handleSelect(ev){
       if(!active)return;
-      if(map.getZoom()<12){say('Zoome encore pour sélectionner une rue.');return;}
-      if(!map.getLayer(HIT)){ensure();say('Les voies se chargent ; réessaie dans un instant.');return;}
+      if(map.getZoom()<12){say(ctT('Zoome encore pour sélectionner une rue.'));return;}
+      if(!map.getLayer(HIT)){ensure();say(ctT('Les voies se chargent ; réessaie dans un instant.'));return;}
       const p=ev.point,area=[[p.x-14,p.y-14],[p.x+14,p.y+14]];
       const candidates=map.queryRenderedFeatures(area,{layers:[HIT]});
       const seed=nearest(map,p,candidates);
-      if(!seed){say('Aucune rue nommée ici. Touche plus près de la voie.');return;}
+      if(!seed){say(ctT('Aucune rue nommée ici. Touche plus près de la voie.'));return;}
       const canvas=map.getCanvas();
       const visible=map.queryRenderedFeatures([[0,0],[canvas.clientWidth,canvas.clientHeight]],{layers:[HIT]});
       const lines=connected(seed,visible);
       if(!lines.length)return;
       selected={name:roadName(seed),roadClass:seed.properties?.class||null,featureId:seed.id??null,point:{lng:ev.lngLat.lng,lat:ev.lngLat.lat},geometry:{type:'MultiLineString',coordinates:lines},scope:'visible-connected-segments',source:seed.source||null,sourceLayer:seed.sourceLayer||'transportation_name'};
-      paint();say('Rue sélectionnée : '+selected.name);
+      paint();say(ctT('Rue sélectionnée : ')+selected.name);
       window.dispatchEvent(new CustomEvent('terrain:street-selected',{detail:structuredClone(selected)}));
     }
     map.on('click',handleSelect);

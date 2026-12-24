@@ -8,16 +8,16 @@
     const legend = document.getElementById('panels-legend');
     if (!legend) return;
     legend.replaceChildren();
-    for (const [kind,label] of [['exact','Coordonnée municipale'],['approx','Adresse approximative']]) {
+    for (const [kind,label] of [['exact',ctT('Coordonnée municipale')],['approx',ctT('Adresse approximative')]]) {
       const row=document.createElement('span'), dot=document.createElement('i');
       dot.className='panel-dot '+kind; dot.style.backgroundColor=kind==='exact'?'#125383':'#72b9e5';
       row.append(dot,document.createTextNode(' '+label)); legend.append(row);
     }
-    const count=document.createElement('span');count.id='inventory-count';count.textContent='Chargement de l’inventaire…';legend.append(count);legend.hidden=false;
+    const count=document.createElement('span');count.id='inventory-count';count.textContent=ctT('Chargement de l’inventaire…');legend.append(count);legend.hidden=false;
     if(document.getElementById('map').dataset.fallbackNotice==='1'){
-      const note=document.createElement('p');note.setAttribute('role','status');note.textContent='Mode de secours : la carte principale n’a pas pu démarrer.';legend.after(note);
+      const note=document.createElement('p');note.setAttribute('role','status');note.textContent=ctT('Mode de secours : la carte principale n’a pas pu démarrer.');legend.after(note);
     }
-    const script=document.createElement('script');script.src='assets/inventaire.js?v=4';document.head.append(script);
+    const script=document.createElement('script');script.src='assets/inventaire.js?v=5';document.head.append(script);
   }
   window.addEventListener('error', e => {
     const source=e.filename || (e.target?.tagName==='SCRIPT' ? e.target.src : '');
