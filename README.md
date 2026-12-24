@@ -135,3 +135,10 @@ Favicon : World Map (U+1F5FA), Twemoji, © Twitter, Inc. et contributeurs. PNG o
 Depuis la navigation, Outils ouvre les onglets Carnet terrain (observations, photos, favoris, zones et étiquettes), Matériel (stocks et mouvements), Bilans (CSV et impression), Documents, Discussions et Hors connexion (brouillon local manuel). L’administrateur active les modules et règle les accès par compte ; les droits existants restent prioritaires. Les données sont stockées dans la base SQLite privée existante. Les photos exigent GD ; les documents restent exclusivement accessibles après authentification. Sauvegarder la base avant toute mise à jour.
 
 Use Tools in the navigation to access field notes, bookmarks, areas, tags, supplies, reports, documents, discussions and a manual local draft. Administrators control modules and per-account access; existing permissions remain authoritative. Back up the private SQLite database before upgrades. Photos require PHP GD. Documents are available only after authentication. Offline drafts are stored locally, not automatically synchronized.
+
+
+### Sécurité et synchronisation / Security and sync
+
+La 2FA TOTP est facultative, proposée à la première connexion après mise à jour. Conservez les codes de secours. La clé TOTP est chiffrée avec le secret de configuration : sauvegardez ce dernier séparément de la base. L'onglet Hors connexion permet d'activer une file locale pour les notes sans photo, avec envoi automatique au retour du réseau tant que l'application est ouverte. Les notifications web nécessitent une permission et une page ouverte.
+
+Optional TOTP is offered after sign-in; keep recovery codes. TOTP encryption requires the instance configuration secret, which must be backed up separately. Offline sync queues notes without photos on the current device and retries them while the app is open. Web notifications require permission and an open page.
