@@ -200,3 +200,11 @@ footer{padding:8px 12px;font-size:.7rem;line-height:1.3}
   #streets-box input[type=search] { margin: 6px 8px; width: calc(100% - 16px); }
   #streets-list { padding: 2px 8px 10px; }
 }
+
+/* Filtres d’état des panneaux, hors de la carte. */
+.panel-filters[hidden]{display:none}
+.panel-filters fieldset{display:flex;flex-wrap:wrap;gap:4px 14px;border:0;padding:4px 0 0;margin:0;min-width:0}
+.panel-filter-legend{font-size:.75rem;color:var(--muted,#4a5c54);padding:0 0 2px}
+.panel-filters label{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:.84rem;cursor:pointer}
+.panel-filters input[type=checkbox]{width:19px;height:19px;margin:0;accent-color:#197969;flex:none}
+.panel-filters .panel-dot{margin:0;flex:none}
