@@ -25,6 +25,7 @@ jobs:
           mkdir -p /tmp/ct-tests
           javac -d /tmp/ct-tests android/app/src/main/java/org/lepotager/carteterrain/InstanceAddress.java android/tests/InstanceAddressTest.java
           java -cp /tmp/ct-tests org.lepotager.carteterrain.InstanceAddressTest
+      - uses: android-actions/setup-android@v3
       - name: Installer le SDK Android 35
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Compiler l’APK de test
