@@ -80,7 +80,7 @@ function field_data(PDO $db,array $me): array {
             ];
         }
     }
-    return ['me'=>$me['login'],'admin'=>(int)$me['admin']===1,'panels'=>$panels,'municipal'=>$municipal,'runs'=>$runs,'streets_summary'=>array_values($byStreet)];
+    return ['me'=>$me['login'],'admin'=>(int)$me['admin']===1,'record'=>!empty($me['map']),'panels'=>$panels,'municipal'=>$municipal,'runs'=>$runs,'streets_summary'=>array_values($byStreet)];
 }
 function field_json(array $payload,int $code=200): never {
     http_response_code($code);
@@ -100,7 +100,7 @@ function field_ok(PDO $db,array $me,string $flash): never {
 function field_action(PDO $db,?array $me,string $action): string {
     if(!$me){http_response_code(403);exit(ct_t('Accès interdit.'));}
     $isAdmin=!empty($me['admin']);
-    if(in_array($action,['panel_save','panel_post','street_run'],true) && empty($me['map'])){http_response_code(403);exit(ct_t('Accès interdit.'));}
+    if(in_array($action,['panel_save','panel_post','panel_post_municipal','street_run'],true) && empty($me['map'])){http_response_code(403);exit(ct_t('Accès interdit.'));}
     if($action==='panel_save'){
         $name=post('name');$address=post('address');$note=post('note');$date=post('posted_on');
         $lat=is_numeric($_POST['lat']??null)?(float)$_POST['lat']:999.0;
@@ -238,4 +238,5 @@ function feature_action(PDO $db,?array $me,string $action): string {
     }
     return '';
 }
+
 

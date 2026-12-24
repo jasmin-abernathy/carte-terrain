@@ -1,0 +1,21 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const code=fs.readFileSync('public/assets/map.js','utf8');
+const range=code.slice(code.indexOf('    let placeStamp=0'),code.indexOf("    map.on('load',()=>{mapReadyForPlacement"));
+assert(range.length>100);
+let events={},buttons={},handler,opened=[],features=[];
+const makeBtn=()=>({pressed:'false',getAttribute(){return this.pressed},setAttribute(k,v){this.pressed=v},addEventListener(_,fn){this.callback=fn},click(){this.callback?.();this.pressed='false'}});
+for(const id of ['panel-add','ct-map-add','ct-map-zone','street-select'])buttons[id]=makeBtn();
+const ctx={ctT:s=>s,field:{record:true},placing:false,mapReadyForPlacement:true,streetSelection:{setActive(){}},status:{},document:{getElementById:id=>buttons[id]},map:{on:(n,fn)=>events[n]=fn,getLayer:()=>true,queryRenderedFeatures:()=>features},on:(n,fn)=>handler=fn,closeSheet(){},openNewPanel(pos){opened.push(pos);ctx.setPlacing(false);},Date:{now:()=>1000},Math};
+vm.createContext(ctx);vm.runInContext(range,ctx);
+const point={x:10,y:10},lngLat={lng:6,lat:49};
+function tap(x,y,touches=1){return {point:{x,y},lngLat,originalEvent:{touches:Array(touches)}}}
+buttons['ct-map-add'].pressed='true';handler();assert.equal(ctx.placing,true);assert.equal(buttons['ct-map-add'].pressed,'false');
+events.touchstart(tap(10,10));events.touchmove(tap(30,10));events.touchend(tap(30,10,0));assert.equal(opened.length,0);
+events.touchstart(tap(10,10,2));events.touchend(tap(10,10,0));assert.equal(opened.length,0);
+features=[{}];events.click({point,lngLat});assert.equal(opened.length,0);
+features=[];events.touchstart(tap(10,10));events.touchend(tap(10,10,0));events.click({point,lngLat});assert.equal(opened.length,1);assert.equal(ctx.placing,false);
+ctx.field.record=false;handler();assert.equal(ctx.placing,false);
+assert(code.includes("'#7c3aed',2,'#5b21b6','#c4b5fd'"));assert(code.includes("date.value=seed.posted_on||''"));
+const dict=JSON.parse(fs.readFileSync('private/translations.en.json','utf8'));for(const key of ['Ajouter un point d’intervention','Nouveau point d’intervention','Point ajouté','Ajouter un point'])assert(dict[key]);
+console.log('Manual points: touch placement, deduplication, rights and translation OK');
