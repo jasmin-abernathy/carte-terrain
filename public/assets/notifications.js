@@ -5,7 +5,11 @@
  const btn=document.getElementById('ct-notify-enable'),status=document.getElementById('ct-notify-status');let baseline=null,timer;
  function enabled(){try{return localStorage.getItem(key)==='1';}catch{return false;}}
  function say(s){if(status)status.textContent=s;}
- if(btn){btn.addEventListener('click',async()=>{if(enabled()){localStorage.removeItem(key);btn.textContent=t('Activer les notifications','Enable notifications');return;}try{
+ if(btn&&window.CTAndroidNotify){
+  const refresh=()=>{btn.textContent=window.CTAndroidNotify.active()?t('Désactiver les notifications Android','Disable Android notifications'):t('Activer les notifications Android','Enable Android notifications');};
+  refresh();addEventListener('ct-native-notifications',refresh);
+  btn.addEventListener('click',async()=>{try{const on=window.CTAndroidNotify.active();const body=new URLSearchParams({action:on?'native_notify_disable':'native_notify_create',csrf:ctx.dataset.csrf});const r=await fetch('./',{method:'POST',credentials:'same-origin',body});if(!r.ok)throw Error();const d=await r.json();if(on){window.CTAndroidNotify.disable();setTimeout(refresh,100);}else if(d.token)window.CTAndroidNotify.enable(d.token);}catch{say(t('Notifications indisponibles.','Notifications unavailable.'));}});
+ }else if(btn){btn.addEventListener('click',async()=>{if(enabled()){localStorage.removeItem(key);btn.textContent=t('Activer les notifications','Enable notifications');return;}try{
   if(typeof Notification==='undefined'){say(t('Notifications système non disponibles sur cet appareil.','System notifications unavailable on this device.'));return;}
   if(await Notification.requestPermission()!=='granted'){say(t('Autorisation refusée.','Permission denied.'));return;}
   localStorage.setItem(key,'1');btn.textContent=t('Désactiver les notifications','Disable notifications');

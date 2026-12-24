@@ -112,12 +112,14 @@
         body.append('miss[]', miss.slice(0, 160));
         misses += 1;
       }
+      if(window.CTOffline?.active()){await window.CTOffline.submit(body);location.reload();return;}
       const response = await fetch('./', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body});
       const data = await response.json().catch(() => ({}));
       if (!response.ok || data.error) throw new Error(data.error || ctT('Enregistrement impossible.'));
       addStatus.textContent = ctT('Passage enregistré.');
       location.reload();
     } catch (error) {
+      if(error.ctQueued)document.getElementById("boitage-add-form")?.reset();
       addStatus.textContent = error.message;
       button.disabled = false;
     }
@@ -203,3 +205,4 @@
     }
   });
 })();
+

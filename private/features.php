@@ -109,7 +109,7 @@ function field_action(PDO $db,?array $me,string $action): string {
         if(!field_point($lat,$lng)) return field_fail('Ce lieu est en dehors de la zone.');
         if($date!=='' && (!field_date($date)||strlen($note)>500)) return field_fail('Date ou note invalide.');
         if($date==='' && $note!=='') return field_fail('Indique la date du intervention, ou retire la note.');
-        $db->exec('BEGIN IMMEDIATE');
+        cts_field_begin($db,$me);
         try{
             $q=$db->prepare('INSERT INTO panels(name,address,lat,lng,created_by,created) VALUES(?,?,?,?,?,?)');
             $q->execute([$name,$address,$lat,$lng,$me['login'],time()]);
@@ -125,9 +125,13 @@ function field_action(PDO $db,?array $me,string $action): string {
         if(!field_date($date)||strlen($note)>500) return field_fail('Date ou note invalide.');
         $q=$db->prepare('SELECT id FROM panels WHERE id=?');$q->execute([$id]);
         if(!$q->fetch()) return field_fail('Panneau introuvable.');
+        cts_field_begin($db,$me);
+        try{
         $q=$db->prepare('INSERT INTO panel_postings(panel_id,user_login,posted_on,note,created) VALUES(?,?,?,?,?)');
         $q->execute([$id,$me['login'],$date,$note,time()]);
         audit($db,$me['login'],'Point traité',(string)$id);
+            $db->exec('COMMIT');
+        }catch(Throwable $ex){$db->exec('ROLLBACK');return field_fail('Enregistrement impossible.');}
         field_ok($db,$me,'Intervention enregistré.');
     }
     
@@ -140,7 +144,7 @@ function field_action(PDO $db,?array $me,string $action): string {
         if(!field_date($date)||strlen($note)>500) return field_fail('Date ou note invalide.');
         if($name===''||strlen($name)>120||strlen($address)>200) return field_fail('Adresse invalide.');
         if(!field_point($lat,$lng)) return field_fail('Ce lieu est en dehors de la zone.');
-        $db->exec('BEGIN IMMEDIATE');
+        cts_field_begin($db,$me);
         try{
             $q=$db->prepare('SELECT id FROM panels WHERE municipal_id=?');$q->execute([$mid]);$row=$q->fetch();
             if($row){$id=(int)$row['id'];}
@@ -184,7 +188,7 @@ function field_action(PDO $db,?array $me,string $action): string {
             $misses[]=$item;
             if(count($misses)>40) return field_fail('Trop d’adresses inaccessibles.');
         }
-        $db->exec('BEGIN IMMEDIATE');
+        cts_field_begin($db,$me);
         try{
             $q=$db->prepare('INSERT INTO street_runs(street,commune,lat,lng,user_login,run_on,note,created) VALUES(?,?,?,?,?,?,?,?)');
             $q->execute([$street,$commune,$lat,$lng,$me['login'],$date,$note,time()]);
@@ -234,3 +238,4 @@ function feature_action(PDO $db,?array $me,string $action): string {
     }
     return '';
 }
+

@@ -9,6 +9,7 @@ jobs:
       - run: php tests/smoke.php
       - run: php tests/workspace.php
       - run: php tests/security.php
+      - run: php tests/queue.php
       - run: node --check public/assets/sync.js && node --check public/assets/notifications.js
       - run: node --check public/assets/workspace.js && node --check public/assets/workspace-map.js
       - run: find public -name '*.js' -print0 | xargs -0 -n1 node --check
