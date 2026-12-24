@@ -40,9 +40,9 @@ jobs:
       - name: Vérifier la signature et préparer le téléchargement
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/carte-terrain-0.1.0.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/carte-terrain-0.1.0.apk
-          (cd dist && sha256sum carte-terrain-0.1.0.apk > SHA256SUMS.txt)
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/carte-terrain-0.1.1.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/carte-terrain-0.1.1.apk
+          (cd dist && sha256sum carte-terrain-0.1.1.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
           name: carte-terrain-android
@@ -64,9 +64,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          tag=android-v0.1.0
+          tag=android-v0.1.1
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "La préversion existe déjà : les fichiers d'une version publiée ne sont pas remplacés."
           else
-            gh release create "$tag" dist/carte-terrain-0.1.0.apk dist/SHA256SUMS.txt --target "${GITHUB_SHA}" --title "Carte Terrain Android 0.1.0" --prerelease --notes "Préversion Android (APK de test signé). Se connecter à une instance HTTPS avec son code de synchronisation CT1 ou son URL. Connexion normale au compte requise."
+            gh release create "$tag" dist/carte-terrain-0.1.1.apk dist/SHA256SUMS.txt --target "${GITHUB_SHA}" --title "Carte Terrain Android 0.1.1" --prerelease --notes "Préversion Android (APK de test signé). Se connecter à une instance HTTPS avec son code de synchronisation CT1 ou son URL. Connexion normale au compte requise. Carte plein écran, sans menu natif redondant."
           fi

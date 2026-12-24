@@ -6,11 +6,7 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
-import android.net.Uri;
 import android.os.Bundle;
-import android.view.Gravity;
-import android.view.View;
-import android.view.WindowInsets;
 import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.WebChromeClient;
@@ -100,19 +96,22 @@ public final class MainActivity extends Activity {
     }
     private void showWeb() {
         stopWeb(); LinearLayout outer = base();
-        LinearLayout bar = new LinearLayout(this); bar.setOrientation(LinearLayout.HORIZONTAL); bar.setGravity(Gravity.CENTER_VERTICAL);
-        TextView host = text(Uri.parse(instance).getHost(), 14); host.setSingleLine(true); host.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        host.setPadding(dp(12),0,0,0); bar.addView(host,new LinearLayout.LayoutParams(0,-2,1));
-        bar.addView(button("Accueil", () -> {if (web!=null) web.loadUrl(instance);}));
-        bar.addView(button("Instance", this::showSetup)); outer.addView(bar,new LinearLayout.LayoutParams(-1,-2));
         web = new WebView(this); outer.addView(web,new LinearLayout.LayoutParams(-1,0,1));
         WebSettings settings = web.getSettings();
+        settings.setUserAgentString(settings.getUserAgentString() + " CarteTerrainAndroid/0.1.1");
         settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true); settings.setGeolocationEnabled(true);
         settings.setAllowFileAccess(false); settings.setAllowContentAccess(false); settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setJavaScriptCanOpenWindowsAutomatically(false); settings.setSupportMultipleWindows(false);
         settings.setSafeBrowsingEnabled(true);
         CookieManager.getInstance().setAcceptCookie(true); CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
         web.setWebViewClient(new WebViewClient() {
+            // Compatibility with instances installed before the native-app header fix.
+            @Override public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                if (view == web && InstanceAddress.sameOrigin(instance, url)) {
+                    view.evaluateJavascript("document.querySelectorAll(\'[data-android-connect]\').forEach(function(b){b.style.setProperty(\'display\',\'none\',\'important\');});", null);
+                }
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if (!request.isForMainFrame()) return false;
                 String url=request.getUrl().toString();
