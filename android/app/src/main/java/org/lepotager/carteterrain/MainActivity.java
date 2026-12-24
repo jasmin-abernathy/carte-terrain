@@ -24,7 +24,9 @@ import android.widget.Toast;
 
 public final class MainActivity extends Activity {
     private static final String PREFS = "instance";
-    private static final int LOCATION = 21;
+    private static final int LOCATION = 21, NOTIFY = 22, CHOOSE_FILE = 23, SAVE_FILE = 24;
+    private android.webkit.ValueCallback<android.net.Uri[]> fileCallback;
+    private String pendingDownload;
     private static final int BG = Color.rgb(244,246,241), INK = Color.rgb(23,46,42);
     private WebView web;
     private String instance;
@@ -94,6 +96,7 @@ public final class MainActivity extends Activity {
     }
     private void connect(String address) {
         if (!instance.equals(address)) {
+            NotifyJob.disable(this);
             stopWeb();
             CookieManager.getInstance().removeAllCookies(done -> {
                 CookieManager.getInstance().flush(); WebStorage.getInstance().deleteAllData(); openInstance(address);
@@ -107,12 +110,21 @@ public final class MainActivity extends Activity {
         stopWeb(); LinearLayout outer = base();
         web = new WebView(this); outer.addView(web,new LinearLayout.LayoutParams(-1,0,1));
         WebSettings settings = web.getSettings();
-        settings.setUserAgentString(settings.getUserAgentString() + " CarteTerrainAndroid/1.1.0");
+        settings.setUserAgentString(settings.getUserAgentString() + " CarteTerrainAndroid/1.2.0");
         settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true); settings.setGeolocationEnabled(true);
         settings.setAllowFileAccess(false); settings.setAllowContentAccess(false); settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setJavaScriptCanOpenWindowsAutomatically(false); settings.setSupportMultipleWindows(false);
         settings.setSafeBrowsingEnabled(true);
         CookieManager.getInstance().setAcceptCookie(true); CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
+        web.addJavascriptInterface(new NotificationBridge(), "CTAndroidNotify");
+        web.setDownloadListener((url,ua,contentDisposition,mime,length)->{
+            if(!InstanceAddress.sameOrigin(instance,url)||!url.startsWith("https://")||length>16*1024*1024)return;
+            pendingDownload=url;
+            Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/octet-stream").addCategory(Intent.CATEGORY_OPENABLE);
+            String filename=android.webkit.URLUtil.guessFileName(url,contentDisposition,mime);
+            save.putExtra(Intent.EXTRA_TITLE,filename.replace('/', '_').replace('\\', '_').replace('\r', '_').replace('\n', '_'));
+            try{startActivityForResult(save,SAVE_FILE);}catch(Exception ex){pendingDownload=null;}
+        });
         web.setWebViewClient(new WebViewClient() {
             // Compatibility with instances installed before the native-app header fix.
             @Override public void onPageFinished(WebView view, String url) {
@@ -133,6 +145,13 @@ public final class MainActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView view,android.webkit.ValueCallback<android.net.Uri[]> callback,FileChooserParams params){
+                if(view!=web||!InstanceAddress.sameOrigin(instance,view.getUrl())){callback.onReceiveValue(null);return true;}
+                if(fileCallback!=null)fileCallback.onReceiveValue(null);
+                fileCallback=callback;
+                try{startActivityForResult(params.createIntent(),CHOOSE_FILE);}catch(Exception ex){fileCallback=null;callback.onReceiveValue(null);}
+                return true;
+            }
             @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
                 if (!InstanceAddress.sameOrigin(instance,origin)) {callback.invoke(origin,false,false);return;}
                 if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED ||
@@ -146,8 +165,42 @@ public final class MainActivity extends Activity {
         });
         web.loadUrl(instance);
     }
+    private final class NotificationBridge {
+        @android.webkit.JavascriptInterface public boolean active(){return NotifyJob.active(MainActivity.this);}
+        @android.webkit.JavascriptInterface public void enable(String token){
+            if(token==null||!token.matches("[a-f0-9]{64}"))return;
+            runOnUiThread(()->{
+                if(web==null||!InstanceAddress.sameOrigin(instance,web.getUrl()))return;
+                boolean fr=java.util.Locale.getDefault().getLanguage().equals("fr");
+                new AlertDialog.Builder(MainActivity.this).setTitle(fr?"Notifications Android":"Android notifications")
+                  .setMessage(fr?"Autoriser une vérification périodique des nouveaux messages en arrière-plan ?":"Allow periodic background checks for new messages?")
+                  .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,w)->{
+                    if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
+                      requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},NOTIFY);
+                    NotifyJob.enable(MainActivity.this,instance,token);
+                    if(web!=null)web.evaluateJavascript("window.dispatchEvent(new Event('ct-native-notifications'))",null);
+                  }).show();
+            });
+        }
+        @android.webkit.JavascriptInterface public void disable(){runOnUiThread(()->NotifyJob.disable(MainActivity.this));}
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request==CHOOSE_FILE&&fileCallback!=null){fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result,data));fileCallback=null;}
+        if(request==SAVE_FILE){String url=pendingDownload;pendingDownload=null;if(result!=RESULT_OK||data==null||data.getData()==null||url==null||!InstanceAddress.sameOrigin(instance,url))return;
+            android.net.Uri dest=data.getData();String cookie=CookieManager.getInstance().getCookie(url);
+            new Thread(()->{try{
+                java.net.HttpURLConnection c=(java.net.HttpURLConnection)new java.net.URL(url).openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(10000);c.setReadTimeout(20000);
+                if(cookie!=null)c.setRequestProperty("Cookie",cookie);
+                try{if(c.getResponseCode()!=200)throw new java.io.IOException();try(var in=c.getInputStream();var out=getContentResolver().openOutputStream(dest,"w")){
+                    if(out==null)throw new java.io.IOException();byte[] b=new byte[8192];int n,total=0;while((n=in.read(b))!=-1){total+=n;if(total>16*1024*1024)throw new java.io.IOException();out.write(b,0,n);}
+                }}finally{c.disconnect();}
+            }catch(Exception ex){runOnUiThread(()->Toast.makeText(MainActivity.this,getString(R.string.link_unavailable),Toast.LENGTH_SHORT).show());}},"ct-download").start();
+        }
+    }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results) {
         super.onRequestPermissionsResult(code,permissions,results);
+        if(code==NOTIFY&&(results.length==0||results[0]!=PackageManager.PERMISSION_GRANTED))NotifyJob.disable(this);
         if(code==LOCATION && locationCallback!=null){
             boolean allowed=InstanceAddress.sameOrigin(instance,locationOrigin) &&
                 (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED ||
@@ -157,5 +210,6 @@ public final class MainActivity extends Activity {
     }
     @Override public void onBackPressed(){if(web!=null&&web.canGoBack())web.goBack();else if(web!=null)showSetup();else super.onBackPressed();}
     @Override protected void onPause(){super.onPause();CookieManager.getInstance().flush();}
-    @Override protected void onDestroy(){if(locationCallback!=null){locationCallback.invoke(locationOrigin,false,false);locationCallback=null;}stopWeb();super.onDestroy();}
+    @Override protected void onDestroy(){if(locationCallback!=null){locationCallback.invoke(locationOrigin,false,false);locationCallback=null;}if(fileCallback!=null){fileCallback.onReceiveValue(null);fileCallback=null;}stopWeb();super.onDestroy();}
 }
+

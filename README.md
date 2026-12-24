@@ -142,3 +142,9 @@ Use Tools in the navigation to access field notes, bookmarks, areas, tags, suppl
 La 2FA TOTP est facultative, proposée à la première connexion après mise à jour. Conservez les codes de secours. La clé TOTP est chiffrée avec le secret de configuration : sauvegardez ce dernier séparément de la base. L'onglet Hors connexion permet d'activer une file locale pour les notes sans photo, avec envoi automatique au retour du réseau tant que l'application est ouverte. Les notifications web nécessitent une permission et une page ouverte.
 
 Optional TOTP is offered after sign-in; keep recovery codes. TOTP encryption requires the instance configuration secret, which must be backed up separately. Offline sync queues notes without photos on the current device and retries them while the app is open. Web notifications require permission and an open page.
+
+### Android 1.2 / Offline
+
+La file IndexedDB conserve les formulaires terrain et les notes avec photos (4 Mo maximum par envoi local). Les écritures sont dédupliquées côté serveur. Les suppressions, réglages administratifs et messages restent en ligne. Android permet de choisir des fichiers et d’enregistrer les téléchargements via le système. Les notifications Android sont facultatives, vérifiées périodiquement (15 minutes minimum, selon Android), sans contenu des messages dans le jeton. L’autorisation expire au bout de 30 jours et est révoquée à la déconnexion.
+
+IndexedDB stores map forms and photo notes (up to 4 MB per local entry), with server-side duplicate prevention. Deletions, administration and messages remain online. Android uses the system file picker and document export. Optional Android notifications use periodic checks (at least 15 minutes, subject to Android scheduling); read-only tokens expire after 30 days or on sign-out.

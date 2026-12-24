@@ -56,7 +56,7 @@ function ctm_action(PDO $db,array $me,array $config,string $action): never {
    $step=ctm_step($pending['secret'],post('otp'),time());if($step===null)throw new RuntimeException(ctw('Code invalide.','Invalid code.'));
    $codes=[];$hashes=[];for($i=0;$i<8;$i++){$c=strtoupper(bin2hex(random_bytes(8)));$codes[]=implode('-',str_split($c,4));$hashes[]=ctm_recovery_hash($c,$key,$login);}
    $epoch=bin2hex(random_bytes(16));$db->prepare('INSERT INTO ct_mfa VALUES(?,?,?,?,?)')->execute([$login,ctm_encrypt($pending['secret'],$key,$login),$step,json_encode($hashes),$epoch]);
-   unset($_SESSION['ctm_pending']);$_SESSION['ctm_epoch']=$epoch;$_SESSION['ctm_codes']=$codes;
+   $db->prepare('DELETE FROM ct_notify_tokens WHERE login=?')->execute([$login]);unset($_SESSION['ctm_pending']);$_SESSION['ctm_epoch']=$epoch;$_SESSION['ctm_codes']=$codes;
   }elseif($action==='mfa_disable'){
    if(!ctm_row($db,$login)||!ctm_verify($db,$login,post('otp'),$key))throw new RuntimeException(ctw('Code invalide.','Invalid code.'));
    $db->prepare('DELETE FROM ct_mfa WHERE login=?')->execute([$login]);unset($_SESSION['ctm_epoch'],$_SESSION['ctm_codes'],$_SESSION['ctm_pending']);
