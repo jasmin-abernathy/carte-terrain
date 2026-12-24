@@ -98,7 +98,7 @@ public final class MainActivity extends Activity {
         stopWeb(); LinearLayout outer = base();
         web = new WebView(this); outer.addView(web,new LinearLayout.LayoutParams(-1,0,1));
         WebSettings settings = web.getSettings();
-        settings.setUserAgentString(settings.getUserAgentString() + " CarteTerrainAndroid/0.1.1");
+        settings.setUserAgentString(settings.getUserAgentString() + " CarteTerrainAndroid/1.0.0");
         settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true); settings.setGeolocationEnabled(true);
         settings.setAllowFileAccess(false); settings.setAllowContentAccess(false); settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setJavaScriptCanOpenWindowsAutomatically(false); settings.setSupportMultipleWindows(false);

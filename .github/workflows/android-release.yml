@@ -1,0 +1,47 @@
+name: Publication Android signée
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'android/releases/*.apk'
+      - '.github/workflows/android-release.yml'
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vérifier et publier uniquement un APK signé avec le certificat attendu
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          tools="$sdk/build-tools/35.0.0"
+          if ! test -x "$tools/apksigner"; then
+            "$sdk/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0"
+          fi
+          version="$(sed -n "s/.*versionName '\([^']*\)'.*/\1/p" android/app/build.gradle)"
+          code="$(sed -n 's/.*versionCode \([0-9]*\).*/\1/p' android/app/build.gradle)"
+          apk="android/releases/carte-terrain-${version}.apk"
+          if ! test -f "$apk"; then echo 'APK signé pas encore déposé.'; exit 0; fi
+          mkdir -p dist
+          "$tools/apksigner" verify --verbose --print-certs "$apk" | tee dist/CERTIFICATE.txt
+          grep -Fq 'Signer #1 certificate SHA-256 digest: 52adf16429a38028d47aae1dcf43de6ad1c43b74133c4f75846fb8be283a593b' dist/CERTIFICATE.txt
+          "$tools/aapt" dump badging "$apk" > dist/badging.txt
+          grep -Fq "package: name='org.lepotager.carteterrain' versionCode='$code' versionName='$version'" dist/badging.txt
+          if grep -q '^application-debuggable' dist/badging.txt; then echo 'APK de débogage refusé.'; exit 1; fi
+          cp "$apk" dist/
+          (cd dist && sha256sum "carte-terrain-${version}.apk" > SHA256SUMS.txt)
+          tag="android-v${version}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "La version existe déjà : aucun fichier publié n’est remplacé."
+          else
+            gh release create "$tag" "dist/carte-terrain-${version}.apk" dist/SHA256SUMS.txt dist/CERTIFICATE.txt --target "$GITHUB_SHA" --title "Carte Terrain Android ${version}" --latest --notes "Version de publication signée avec le certificat stable Carte Terrain. Les installations des anciennes préversions nécessitent une réinstallation unique. Accès à une instance HTTPS avec le code CT1 ou son URL."
+          fi
