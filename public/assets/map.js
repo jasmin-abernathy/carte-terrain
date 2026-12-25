@@ -17,7 +17,7 @@
   let borders;
   try {
     if (!window.maplibregl) throw new Error(ctT('Bibliothèque indisponible'));
-    const map = new maplibregl.Map({container:'map',style:await mapStyle(),center,zoom:cfg.zoom,maxBounds:bounds,minZoom:cfg.min_zoom,maxZoom:economy?cfg.economy_max_zoom:cfg.max_zoom,fadeDuration:economy?0:300,attributionControl:true});
+    const map = new maplibregl.Map({container:'map',style:await mapStyle(),center,zoom:cfg.zoom,maxBounds:bounds,minZoom:cfg.min_zoom,maxZoom:economy?cfg.economy_max_zoom:cfg.max_zoom,fadeDuration:economy?0:300,attributionControl:true,cooperativeGestures:true});
     window.CTWorkspace?.attach(map);
     map.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
     const streetSelection=window.TerrainStreetSelection?.attach(map);

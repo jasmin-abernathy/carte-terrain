@@ -61,7 +61,7 @@
 
     const map=new maplibregl.Map({
       container:'map',style,center:cfg.center,zoom:cfg.zoom,
-      maxBounds:cfg.bounds,minZoom:cfg.min_zoom,maxZoom:cfg.max_zoom,attributionControl:true
+      maxBounds:cfg.bounds,minZoom:cfg.min_zoom,maxZoom:cfg.max_zoom,attributionControl:true,cooperativeGestures:true
     });
     map.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
 

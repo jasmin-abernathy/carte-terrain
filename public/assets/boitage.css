@@ -28,3 +28,8 @@
 @keyframes terrain-spin{to{transform:rotate(360deg)}}
 button[aria-busy="true"]{cursor:progress;opacity:.8}
 @media (prefers-reduced-motion: reduce){.pending i{animation:none}}
+
+
+/* Lists participate in the single page scroll, including Android long screenshots. */
+#streets-list,#runs-list,#boitage-find-results{max-height:none;overflow:visible}
+
