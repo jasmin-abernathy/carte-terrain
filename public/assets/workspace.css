@@ -32,3 +32,5 @@
 .ct-stock-people>div{display:flex;justify-content:space-between;gap:10px;padding:4px 0}
 .ct-stock-legacy{margin-top:7px;line-height:1.4}
 .ct-stock-item .ct-form>button,.ct-stock-create .ct-form>button{background:#205f50;color:#fff;border-color:#205f50;justify-self:stretch}
+
+.ct-stock-person>span{display:grid;min-width:0;gap:3px}.ct-stock-person>span small{font-size:.77rem;overflow-wrap:anywhere}.ct-stock-summary-item .ct-quantity{font-size:2rem}.ct-stock-summary-item .ct-stock-caption{font-size:.82rem}.ct-stock-item details{margin-top:12px}.ct-stock-legacy{display:block;margin:10px 0}.ct-stock-create{margin-top:14px}

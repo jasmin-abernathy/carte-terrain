@@ -25,10 +25,19 @@ $db->exec("DELETE FROM ct_settings WHERE key='stock_counts_v1';INSERT INTO ct_st
 ctw_migrate($db);ctw_migrate($db);
 $row=$db->query("SELECT * FROM ct_stock WHERE name='Example'")->fetch();
 $id=(int)$row['id'];verify((float)$row['quantity']===100.0&&$row['unit']==='');verify(ctw_stock_number(0)==='0'&&ctw_stock_number(100)==='100');
-ctw_stock_set_count($db,$id,'admin',60);verify(count(ctw_stock_counts($db,$id))===1);
+ctw_stock_set_count($db,$id,'admin',60,'Place A');verify(count(ctw_stock_counts($db,$id))===1);
 try{ctw_stock_set_state($db,$id,'admin','low','');throw new LogicException('State without two contributors');}catch(RuntimeException $e){}
-ctw_stock_set_count($db,$id,'participant',40);ctw_stock_set_state($db,$id,'admin','low','Check');
-ctw_stock_set_count($db,$id,'admin',50);$counts=ctw_stock_counts($db,$id);verify(count($counts)===2&&(float)array_sum(array_column($counts,'quantity'))===90.0);
+ctw_stock_set_count($db,$id,'participant',40,' place   a ');verify(!ctw_stock_summary(ctw_stock_counts($db,$id))['eligible']);
+ctw_stock_set_count($db,$id,'participant',40,'Place B');verify(ctw_stock_summary(ctw_stock_counts($db,$id))['eligible']);
+ctw_stock_set_state($db,$id,'admin','low','Check');
+ctw_stock_set_count($db,$id,'admin',50,'Place A');$counts=ctw_stock_counts($db,$id);verify(count($counts)===2&&(float)array_sum(array_column($counts,'quantity'))===90.0);
+verify(ctw_stock_summary($counts)['total']===90.0);
+$db->exec("UPDATE ct_stock_counts SET location='' WHERE login='participant'");verify(!ctw_stock_summary(ctw_stock_counts($db,$id))['eligible']);
+ctw_stock_set_count($db,$id,'participant',40,'Place B');
 verify($db->query("SELECT state FROM ct_stock_state WHERE item_id=".$id)->fetchColumn()==='low');
 verify((float)$db->query("SELECT quantity FROM ct_stock WHERE id=".$id)->fetchColumn()===100.0);
-echo "Workspace migration, access, stock declarations and isolation: OK\n";
+$old=new PDO('sqlite::memory:',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+$old->exec("CREATE TABLE ct_stock_counts (item_id INTEGER,login TEXT,quantity REAL,updated INTEGER,PRIMARY KEY(item_id,login));INSERT INTO ct_stock_counts VALUES(1,'old',25,1)");
+ctw_stock_migrate_locations($old);ctw_stock_migrate_locations($old);
+verify((float)$old->query("SELECT quantity FROM ct_stock_counts")->fetchColumn()===25.0&&$old->query("SELECT location FROM ct_stock_counts")->fetchColumn()==='');
+echo "Workspace migration, access, stock locations and isolation: OK\n";
