@@ -6,3 +6,14 @@
 @media print{.bar,.ct-tabs,.ct-workspace form,.ct-links,.ct-delete{display:none!important}.ct-workspace{width:100%;padding:0}.ct-card{border:none}.ct-table{overflow:visible}}
 
 .ct-workspace{flex-shrink:0}.ct-map-controls button{font-size:.85rem;min-height:44px}.bar .actions{flex-wrap:wrap}.ct-map-controls:empty{display:none}
+
+/* Address lookup replaces manual coordinates in the notebook and bookmarks. */
+.ct-address-picker{display:grid;gap:7px;min-width:0;padding:12px;border:1px solid #879c9355;border-radius:12px;background:var(--soft,#eef5f1)}
+.ct-address-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:stretch}
+.ct-address-search button{padding:9px 12px;background:#205f50;color:#fff;border-color:#205f50}
+.ct-address-picker .ct-address-status{margin:0;font-size:.81rem;line-height:1.45;color:#52665e}
+.ct-address-results{display:grid;gap:5px}
+.ct-address-results button{width:100%;text-align:left;background:#fff;color:#172e2a;padding:10px 12px;border:1px solid #b8c8c0;border-radius:8px;font-size:.9rem;font-weight:550}
+.ct-address-results button:focus-visible{outline:2px solid #206452;outline-offset:2px}
+.ct-address-map-link{font-size:.84rem;justify-self:start;display:inline-flex;align-items:center;min-height:44px;color:#205f50}
+@media(max-width:350px){.ct-address-search{grid-template-columns:1fr}}
