@@ -310,3 +310,9 @@ body>.login{min-height:100vh;min-height:100dvh;flex:none}
 .map-gesture-hint{margin:0;padding:6px 12px;font-size:.8rem;color:inherit;text-align:center;flex:none}
 .map-gesture-hint .touch-hint{display:none}
 @media (pointer:coarse){.map-gesture-hint .touch-hint{display:inline}.map-gesture-hint .desktop-hint{display:none}}
+
+/* Keep destination links visible on every authorized page. */
+.bar .actions{min-width:0;flex-shrink:1;flex-wrap:wrap}
+.bar .actions .button[aria-current="page"]{background:#dcefe5;color:#173830;border-color:#dcefe5}
+.bar .actions .button:focus-visible{outline:3px solid #d59d42;outline-offset:2px}
+.map-tools .primary-controls #reset{flex:1}
