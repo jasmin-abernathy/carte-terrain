@@ -87,7 +87,7 @@
     button.disabled = true;
     addStatus.textContent = ctT('Enregistrement…');
     try {
-      if (!lat || !lng) {
+      if ((!lat || !lng) && !(window.CTOffline?.active()&&!navigator.onLine)) {
         const hits = await geocode(street + (commune ? ', ' + commune : ''));
         const hit = hits.find(feature => feature.properties && (feature.properties.type === 'street' || feature.properties.name)) || hits[0];
         if (!hit) throw new Error(ctT('Rue introuvable dans la zone. Sélectionne-la sur la carte.'));
@@ -103,6 +103,7 @@
       body.set('commune', document.getElementById('boitage-add-commune').value.trim());
       body.set('lat', lat);
       body.set('lng', lng);
+      if(!lat||!lng)body.set('offline_address',street+', '+commune);
       body.set('run_on', runOn);
       body.set('note', note);
       let misses = 0;
