@@ -1,0 +1,25 @@
+name: Android signing tools
+on:
+  push:
+    branches: ['tools/android-signing-kit']
+permissions:
+  contents: read
+jobs:
+  tools:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Locate official Android SDK signer
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME/build-tools/35.0.0"
+          if ! test -f "$sdk/lib/apksigner.jar"; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;35.0.0'
+          fi
+          mkdir -p dist
+          cp "$sdk/lib/apksigner.jar" dist/
+          (cd dist && sha256sum apksigner.jar > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-signing-kit
+          path: dist/
+          retention-days: 7
