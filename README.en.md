@@ -66,7 +66,7 @@ The initial configuration is an example around Paris. Change the center, bounds,
 
 The Messages menu opens an external end-to-end encrypted messaging client (Verger Associations for Android or the compatible desktop client). No new conversation messages, conversation attachments or private keys are received by the Carte Terrain server.
 
-Create a private group (not a channel) in the client, require approval for new members, and paste the HTTPS invitation link into **Messages → Configure group access** as an administrator. Authorized users can open or copy the link. Verify contacts' security codes in the client and revoke departing members there as well as in Carte Terrain. Notifications, private conversations and backups are managed in the messaging client.
+Create a private group (not a channel) in the client, require approval for new members, and paste the HTTPS invitation link into **Admin → Secure messaging** as an administrator. Authorized users can open or copy the link. Verify contacts' security codes in the client and revoke departing members there as well as in Carte Terrain. Notifications, private conversations and backups are managed in the messaging client.
 
 Older messages are migrated to a read-only AES-256-GCM archive encrypted at rest using the instance configuration secret. This is **not end-to-end encryption**; the server can decrypt the legacy archive. Keep the configuration secret separate from SQLite backups. Previous backups, logs and exports are not retroactively encrypted. Personal exports contain the encrypted legacy archive, readable with the instance secret. Old unsent drafts stay on the device. New conversations are not part of Carte Terrain backups.
 
