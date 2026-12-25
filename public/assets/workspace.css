@@ -17,3 +17,18 @@
 .ct-address-results button:focus-visible{outline:2px solid #206452;outline-offset:2px}
 .ct-address-map-link{font-size:.84rem;justify-self:start;display:inline-flex;align-items:center;min-height:44px;color:#205f50}
 @media(max-width:350px){.ct-address-search{grid-template-columns:1fr}}
+
+/* Shared stock declarations and manually maintained state. */
+.ct-stock-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ct-stock-heading .ct-quantity{margin:4px 0;font-size:1.9rem}
+.ct-stock-caption{font-size:.8rem;color:var(--muted,#52665e)}
+.ct-stock-summary{border-color:#9eb8ac;background:#edf5f0}
+.ct-stock-summary-item{padding:10px 0;border-top:1px solid #b7c8c0}.ct-stock-summary-item p{margin:6px 0}
+.ct-stock-state{padding:6px 10px;border-radius:20px;background:#dce7e1;color:#214b3c;font-size:.81rem;font-weight:650}
+.ct-stock-state[data-state=low],.ct-stock-state[data-state=check]{background:#fff0d0;color:#74520d}
+.ct-stock-state[data-state=empty]{background:#f9e3e3;color:#8f2929}
+.ct-stock-state[data-state=ok]{background:#cfe9d6;color:#18583b}
+.ct-stock-people{display:grid;gap:4px;margin:12px 0;padding:8px 12px;border:1px solid #b7c8c0;border-radius:10px}
+.ct-stock-people>div{display:flex;justify-content:space-between;gap:10px;padding:4px 0}
+.ct-stock-legacy{margin-top:7px;line-height:1.4}
+.ct-stock-item .ct-form>button,.ct-stock-create .ct-form>button{background:#205f50;color:#fff;border-color:#205f50;justify-self:stretch}

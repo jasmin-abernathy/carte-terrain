@@ -22,6 +22,8 @@ function ctw_migrate(PDO $db): void {
  CREATE TABLE IF NOT EXISTS ct_stock (id INTEGER PRIMARY KEY,name TEXT NOT NULL,unit TEXT NOT NULL,location TEXT NOT NULL,threshold REAL NOT NULL DEFAULT 0,quantity REAL NOT NULL DEFAULT 0,UNIQUE(name,location));
  CREATE TABLE IF NOT EXISTS ct_stock_moves (id INTEGER PRIMARY KEY,item_id INTEGER NOT NULL,amount REAL NOT NULL,reason TEXT NOT NULL,author TEXT NOT NULL,created INTEGER NOT NULL);
  CREATE INDEX IF NOT EXISTS ct_moves_item ON ct_stock_moves(item_id,created);
+ CREATE TABLE IF NOT EXISTS ct_stock_counts (item_id INTEGER NOT NULL,login TEXT NOT NULL,quantity REAL NOT NULL CHECK(quantity>=0 AND quantity<=100000000),updated INTEGER NOT NULL,PRIMARY KEY(item_id,login));
+ CREATE TABLE IF NOT EXISTS ct_stock_state (item_id INTEGER PRIMARY KEY,state TEXT NOT NULL,note TEXT NOT NULL,author TEXT NOT NULL,updated INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS ct_documents (id INTEGER PRIMARY KEY,title TEXT NOT NULL,filename TEXT NOT NULL,mime TEXT NOT NULL,size INTEGER NOT NULL,content BLOB NOT NULL,author TEXT NOT NULL,created INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS ct_threads (id INTEGER PRIMARY KEY,name TEXT NOT NULL,kind TEXT NOT NULL,first_login TEXT,second_login TEXT,created INTEGER NOT NULL);
  CREATE UNIQUE INDEX IF NOT EXISTS ct_thread_dm ON ct_threads(first_login,second_login) WHERE kind='dm';
@@ -30,6 +32,43 @@ function ctw_migrate(PDO $db): void {
  CREATE TABLE IF NOT EXISTS ct_thread_reads (thread_id INTEGER NOT NULL,login TEXT NOT NULL,last_id INTEGER NOT NULL,PRIMARY KEY(thread_id,login));
 
  ");
+ ctw_stock_legacy_migrate($db);
+}
+
+// A declaration belongs to one account and replaces that account's previous count.
+function ctw_stock_states(): array {return [''=>ctw('Non renseigné','Not set'),'ok'=>ctw('Stock suffisant','Sufficient stock'),'low'=>ctw('Stock bas','Low stock'),'empty'=>ctw('Épuisé','Out of stock'),'check'=>ctw('À vérifier','Needs checking'),'other'=>ctw('Autre','Other')];}
+function ctw_stock_number($n): string {return rtrim(rtrim(number_format((float)$n,3,'.',''),'0'),'.');}
+function ctw_stock_legacy_migrate(PDO $db): void {
+ if(ctw_setting($db,'stock_counts_v1')==='1')return;
+ $db->exec('BEGIN IMMEDIATE');
+ try {
+  if(ctw_setting($db,'stock_counts_v1')!=='1'){
+   // An older form accepted a quantity in the unit field. Recover only unambiguous rows with no movements.
+   $rows=$db->query('SELECT s.id,s.unit FROM ct_stock s WHERE s.quantity=0 AND NOT EXISTS(SELECT 1 FROM ct_stock_moves m WHERE m.item_id=s.id)')->fetchAll();
+   $q=$db->prepare("UPDATE ct_stock SET quantity=?,unit='' WHERE id=?");
+   foreach($rows as $r){$n=trim($r['unit']);if(preg_match('/^[0-9]+(?:[.,][0-9]{1,3})?$/D',$n)&&($value=(float)str_replace(',','.',$n))<=100000000)$q->execute([$value,$r['id']]);}
+   ctw_set($db,'stock_counts_v1','1');
+  }
+  $db->exec('COMMIT');
+ }catch(Throwable $e){$db->exec('ROLLBACK');throw $e;}
+}
+function ctw_stock_counts(PDO $db,int $id): array {
+ $q=$db->prepare("SELECT c.login,c.quantity,c.updated,COALESCE(u.label,CASE WHEN c.login='admin' THEN ? ELSE c.login END) AS label FROM ct_stock_counts c LEFT JOIN users u ON u.login=c.login WHERE c.item_id=? ORDER BY label,c.login");
+ $q->execute([ctw('Administrateur','Administrator'),$id]);return $q->fetchAll();
+}
+function ctw_stock_set_count(PDO $db,int $id,string $login,float $quantity): void {
+ if(!is_finite($quantity)||$quantity<0||$quantity>100000000)throw new RuntimeException(ctw('Quantité invalide.','Invalid quantity.'));
+ $q=$db->prepare('SELECT 1 FROM ct_stock WHERE id=?');$q->execute([$id]);if(!$q->fetchColumn())throw new RuntimeException(ctw('Article introuvable.','Item not found.'));
+ $q=$db->prepare('SELECT quantity FROM ct_stock_counts WHERE item_id=? AND login=?');$q->execute([$id,$login]);$old=$q->fetchColumn();
+ $quantity=round($quantity,3);
+ $db->prepare('INSERT INTO ct_stock_counts(item_id,login,quantity,updated) VALUES(?,?,?,?) ON CONFLICT(item_id,login) DO UPDATE SET quantity=excluded.quantity,updated=excluded.updated')->execute([$id,$login,$quantity,time()]);
+ $delta=round($quantity-(float)$old,3);
+ if($old===false||$delta!=0)$db->prepare('INSERT INTO ct_stock_moves(item_id,amount,reason,author,created) VALUES(?,?,?,?,?)')->execute([$id,$delta,ctw('Relevé individuel','Individual count'),$login,time()]);
+}
+function ctw_stock_set_state(PDO $db,int $id,string $login,string $state,string $note): void {
+ if(!array_key_exists($state,ctw_stock_states())||strlen($note)>300)throw new RuntimeException(ctw('État invalide.','Invalid status.'));
+ $q=$db->prepare('SELECT count(*) FROM ct_stock_counts WHERE item_id=?');$q->execute([$id]);if((int)$q->fetchColumn()<2)throw new RuntimeException(ctw('Deux contributeurs sont nécessaires.','At least two contributors are required.'));
+ $db->prepare('INSERT INTO ct_stock_state(item_id,state,note,author,updated) VALUES(?,?,?,?,?) ON CONFLICT(item_id) DO UPDATE SET state=excluded.state,note=excluded.note,author=excluded.author,updated=excluded.updated')->execute([$id,$state,$note,$login,time()]);
 }
 function ctw_setting(PDO $db,string $key,string $default=''): string {
  $q=$db->prepare('SELECT value FROM ct_settings WHERE key=?');$q->execute([$key]);$v=$q->fetchColumn();return $v===false?$default:(string)$v;
@@ -137,14 +176,23 @@ function ctw_action(PDO $db,array $me,string $action): string {
    case 'ct_zone_delete':
     ctw_require($db,$me,'field');ctw_admin($me);$db->prepare('DELETE FROM ct_zones WHERE id=?')->execute([ctw_id()]);break;
    case 'ct_stock_item':
-    ctw_require($db,$me,'stock');ctw_admin($me);
-    $name=ctw_text('name',100);$unit=ctw_text('unit',24);$loc=ctw_text('location',120);$threshold=ctw_numeric('threshold',0,100000000);
-    $db->prepare('INSERT INTO ct_stock(name,unit,location,threshold) VALUES(?,?,?,?) ON CONFLICT(name,location) DO UPDATE SET unit=excluded.unit,threshold=excluded.threshold')->execute([$name,$unit,$loc,$threshold]);break;
-   case 'ct_stock_move':
-    ctw_require($db,$me,'stock');ctw_write($me);$item=ctw_id();$amount=ctw_numeric('amount',0.001,100000000);if(post('direction')==='out')$amount=-$amount;elseif(post('direction')!=='in')throw new RuntimeException(ctw('Mouvement invalide.','Invalid movement.'));
-    $reason=ctw_text('reason',300,false);$db->exec('BEGIN IMMEDIATE');
-    try{$q=$db->prepare('UPDATE ct_stock SET quantity=round(quantity+?,3) WHERE id=? AND quantity+?>=-0.0000001 AND quantity+?<=100000000');$q->execute([$amount,$item,$amount,$amount]);if(!$q->rowCount())throw new RuntimeException(ctw('Article introuvable ou stock insuffisant.','Item not found or insufficient stock.'));
-    $db->prepare('INSERT INTO ct_stock_moves(item_id,amount,reason,author,created) VALUES(?,?,?,?,?)')->execute([$item,$amount,$reason,$me['login'],time()]);$db->exec('COMMIT');}catch(Throwable $x){$db->exec('ROLLBACK');throw $x;}break;
+    ctw_require($db,$me,'stock');ctw_write($me);
+    $name=ctw_text('name',100);$loc=ctw_text('location',120,false);$quantity=ctw_numeric('amount',0,100000000);
+    $db->exec('BEGIN IMMEDIATE');
+    try{
+     $q=$db->prepare('SELECT id FROM ct_stock WHERE name=? COLLATE NOCASE ORDER BY id');$q->execute([$name]);$ids=$q->fetchAll(PDO::FETCH_COLUMN);
+     if(count($ids)>1)throw new RuntimeException(ctw('Plusieurs articles portent ce nom. Choisis la fiche correspondante.','Several items have this name. Select the matching entry.'));
+     if($ids)$item=(int)$ids[0];else{$db->prepare("INSERT INTO ct_stock(name,unit,location) VALUES(?,'',?)")->execute([$name,$loc]);$item=(int)$db->lastInsertId();}
+     ctw_stock_set_count($db,$item,$me['login'],$quantity);$db->exec('COMMIT');
+    }catch(Throwable $x){$db->exec('ROLLBACK');throw $x;}break;
+   case 'ct_stock_count':
+    ctw_require($db,$me,'stock');ctw_write($me);
+    $db->exec('BEGIN IMMEDIATE');
+    try{ctw_stock_set_count($db,ctw_id(),$me['login'],ctw_numeric('amount',0,100000000));$db->exec('COMMIT');}catch(Throwable $x){$db->exec('ROLLBACK');throw $x;}break;
+   case 'ct_stock_state':
+    ctw_require($db,$me,'stock');ctw_write($me);
+    $db->exec('BEGIN IMMEDIATE');
+    try{ctw_stock_set_state($db,ctw_id(),$me['login'],post('state'),ctw_text('note',300,false));$db->exec('COMMIT');}catch(Throwable $x){$db->exec('ROLLBACK');throw $x;}break;
    case 'ct_document':
     ctw_require($db,$me,'docs');ctw_admin($me);$f=ctw_upload('file');if(!$f)throw new RuntimeException(ctw('Choisis un fichier.','Choose a file.'));
     $q=$db->prepare('INSERT INTO ct_documents(title,filename,mime,size,content,author,created) VALUES(?,?,?,?,?,?,?)');

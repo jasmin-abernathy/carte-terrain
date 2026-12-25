@@ -21,4 +21,14 @@ $db->exec("INSERT INTO ct_threads(name,kind,first_login,second_login,created) VA
 verify(ctw_thread($db,$user,1)===null);
 verify(ctw_thread($db,$admin,1)!==null);
 verify(ctw_report($db,'2026-01-01','2026-12-31')===['points'=>[],'runs'=>[],'communes'=>[]]);
-echo "Workspace migration, access and isolation: OK\n";
+$db->exec("DELETE FROM ct_settings WHERE key='stock_counts_v1';INSERT INTO ct_stock(name,unit,location) VALUES('Example','100','');");
+ctw_migrate($db);ctw_migrate($db);
+$row=$db->query("SELECT * FROM ct_stock WHERE name='Example'")->fetch();
+$id=(int)$row['id'];verify((float)$row['quantity']===100.0&&$row['unit']==='');verify(ctw_stock_number(0)==='0'&&ctw_stock_number(100)==='100');
+ctw_stock_set_count($db,$id,'admin',60);verify(count(ctw_stock_counts($db,$id))===1);
+try{ctw_stock_set_state($db,$id,'admin','low','');throw new LogicException('State without two contributors');}catch(RuntimeException $e){}
+ctw_stock_set_count($db,$id,'participant',40);ctw_stock_set_state($db,$id,'admin','low','Check');
+ctw_stock_set_count($db,$id,'admin',50);$counts=ctw_stock_counts($db,$id);verify(count($counts)===2&&(float)array_sum(array_column($counts,'quantity'))===90.0);
+verify($db->query("SELECT state FROM ct_stock_state WHERE item_id=".$id)->fetchColumn()==='low');
+verify((float)$db->query("SELECT quantity FROM ct_stock WHERE id=".$id)->fetchColumn()===100.0);
+echo "Workspace migration, access, stock declarations and isolation: OK\n";
