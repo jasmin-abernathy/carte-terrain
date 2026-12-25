@@ -1,0 +1,45 @@
+name: Publication APK signée 1.3.1
+on:
+  push:
+    branches: ['release/publish-android-1.3.1']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download the already signed public APK
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          curl --fail --location --retry 3 --max-time 600 'https://app.lepotager.org/downloads/carte-terrain/carte-terrain-1.3.1.apk' -o dist/carte-terrain-1.3.1.apk
+          echo '93c2573cf430175f7c3ae241777bf0848f3567e1fa4903c1e2980048ae575fc2  dist/carte-terrain-1.3.1.apk' | sha256sum -c -
+      - name: Verify the Android certificate, app identity and version
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME/build-tools/35.0.0"
+          if ! test -x "$sdk/apksigner"; then "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;35.0.0'; fi
+          apk=dist/carte-terrain-1.3.1.apk
+          "$sdk/apksigner" verify --verbose --print-certs "$apk" | tee dist/CERTIFICATE.txt
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 8224c394f8861ac8b368c4ef580c46c22ecd40a907b2d005f376ea44656ef544' dist/CERTIFICATE.txt
+          grep -Fx 'Verified using v2 scheme (APK Signature Scheme v2): true' dist/CERTIFICATE.txt
+          grep -Fx 'Verified using v3 scheme (APK Signature Scheme v3): true' dist/CERTIFICATE.txt
+          "$sdk/aapt" dump badging "$apk" > /tmp/ct-badging
+          grep -F "package: name='org.lepotager.carteterrain' versionCode='7' versionName='1.3.1'" /tmp/ct-badging
+          ! grep -F 'application-debuggable' /tmp/ct-badging
+          (cd dist && sha256sum carte-terrain-1.3.1.apk > SHA256SUMS.txt)
+      - name: Publish permanent GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag=android-v1.3.1
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite." >&2
+            exit 1
+          fi
+          gh release create "$tag" dist/carte-terrain-1.3.1.apk dist/SHA256SUMS.txt dist/CERTIFICATE.txt --target cd184314e0679639d97379b9a74b206b03d70dd5 --title "Carte Terrain Android 1.3.1" --latest --notes "Adhésion simplifiée au salon et consolidation de la messagerie native. APK Android ARM64, vérifiée et signée avec le nouveau certificat de publication. Attention : une réinstallation unique est nécessaire si une version signée par l’ancien certificat est déjà installée. Sauvegardez vos données locales avant toute désinstallation."
