@@ -34,3 +34,6 @@
 .ct-stock-item .ct-form>button,.ct-stock-create .ct-form>button{background:#205f50;color:#fff;border-color:#205f50;justify-self:stretch}
 
 .ct-stock-person>span{display:grid;min-width:0;gap:3px}.ct-stock-person>span small{font-size:.77rem;overflow-wrap:anywhere}.ct-stock-summary-item .ct-quantity{font-size:2rem}.ct-stock-summary-item .ct-stock-caption{font-size:.82rem}.ct-stock-item details{margin-top:12px}.ct-stock-legacy{display:block;margin:10px 0}.ct-stock-create{margin-top:14px}
+
+/* Backup instructions: wrap long commands on small screens without hiding the text. */
+.ct-backup-guide h3{margin:20px 0 6px}.ct-backup-guide p,.ct-backup-steps li{line-height:1.55}.ct-backup-guide pre{white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;font-size:.82rem;line-height:1.6;border:1px solid #879c9355;padding:12px;border-radius:9px;background:var(--soft,transparent);color:inherit;margin:10px 0 14px;user-select:text}.ct-backup-info{border-left:3px solid #257660;padding:10px 12px;margin:12px 0;background:var(--soft,transparent);border-radius:0 8px 8px 0}.ct-backup-info p{margin:6px 0 0}.ct-backup-steps{padding-left:22px;margin:10px 0}.ct-backup-steps li+li{margin-top:9px}.ct-backup-guide details{border-top:1px solid #879c9355;padding-top:8px;margin-top:16px}
