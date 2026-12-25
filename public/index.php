@@ -51,15 +51,15 @@ if ($ready) {
         if (!hash_equals($_SESSION['csrf'], post('csrf'))) {http_response_code(403); exit(ct_t('Requête expirée.'));}
         $action=post('action');
         if($action==='backup_prepare'){
-            if(!ctb_owner($me)){http_response_code(403);exit;}
+            if(!$me){http_response_code(403);exit;}
             $now=time();$pass=is_string($_POST['password']??null)?$_POST['password']:'';
-            unset($_SESSION['backup_until']);
+            unset($_SESSION['backup_until'],$_SESSION['backup_login']);
             if($now < (int)($_SESSION['backup_check_after']??0)){
                 $_SESSION['ct_error']=ctw('Patiente quelques secondes avant de réessayer.','Wait a few seconds before trying again.');
             }else{
                 $_SESSION['backup_check_after']=$now+5;
-                if(strlen($pass)<=256 && password_verify($pass,$config['password_hash'])){
-                    $_SESSION['backup_until']=$now+300;
+                if(strlen($pass)<=256 && password_verify($pass,$me['password'])){
+                    $_SESSION['backup_until']=$now+300;$_SESSION['backup_login']=$me['login'];
                 }else{$_SESSION['ct_error']=ctw('Mot de passe incorrect.','Incorrect password.');}
             }
             redirect('./?tools=1&tab=settings#local-backups');
@@ -103,7 +103,7 @@ if ($ready) {
     }
 }
 $message=(string)($_SESSION['flash']??'');unset($_SESSION['flash']);
-if(isset($_GET['backup_download'])){if(($_SERVER['REQUEST_METHOD']??'')!=='GET'||!$db||!ctb_owner($me)){http_response_code(403);exit;}ctb_download($db,$me,$isAndroidApp||isset($_GET['mobile']));}
+if(isset($_GET['backup_download'])){$scope=is_string($_GET['backup_download'])?$_GET['backup_download']:'';if(($_SERVER['REQUEST_METHOD']??'')!=='GET'||!$db||!$me||!in_array($scope,['personal','full'],true)){http_response_code(403);exit;}ctb_download($db,$me,$isAndroidApp||isset($_GET['mobile']),$scope);}
 if(isset($_GET['ct_download'])){if(!$me||!in_array($_GET['ct_download'],['doc','photo'],true)){http_response_code(403);exit;}ctw_download($db,$me,$_GET['ct_download'],(int)($_GET['id']??0));}
 if(isset($_GET['ct_csv'])){if(!$me){http_response_code(403);exit;}ctw_csv($db,$me);}
 if(isset($_GET['ct_unread'])){if(!$me||!ctw_allowed($db,$me,'chat'))cts_json(['error'=>'Forbidden'],403);$q=$db->prepare("SELECT count(*) AS unread,COALESCE(max(m.id),0) AS latest FROM ct_thread_messages m JOIN ct_threads t ON t.id=m.thread_id WHERE (t.kind='room' OR t.first_login=? OR t.second_login=?) AND m.author<>? AND m.id>COALESCE((SELECT last_id FROM ct_thread_reads r WHERE r.thread_id=t.id AND r.login=?),0)");$q->execute(array_fill(0,4,$me['login']));$row=$q->fetch();cts_json(['unread'=>(int)$row['unread'],'latest'=>(int)$row['latest']]);}
