@@ -39,7 +39,8 @@
     });
     map.on('style.load',paint);map.on('idle',()=>{if(enabled&&data&&!map.getSource(source))paint();});
     function setMode(next){mode=mode===next?'':next;first=null;add?.setAttribute('aria-pressed',String(mode==='note'));zone?.setAttribute('aria-pressed',String(mode==='zone'));map.getCanvas().style.cursor=mode?'crosshair':'';if(mode)say(mode==='note'?t('Touche un lieu sur la carte.','Tap a place on the map.'):t('Touche le premier coin de la zone.','Tap the first corner of the area.'));}
-    add?.addEventListener('click',()=>setMode('note'));zone?.addEventListener('click',()=>setMode('zone'));
+    add?.addEventListener('click',()=>setMode('note'));
+    if(add&&new URLSearchParams(location.search).get('ct_pick')==='1')map.once('load',()=>setMode('note'));zone?.addEventListener('click',()=>setMode('zone'));
     map.on('click',ev=>{
       if(!mode)return;
       if(mode==='zone'&&!first){first=ev.lngLat;say(t('Touche le coin opposé.','Tap the opposite corner.'));return;}

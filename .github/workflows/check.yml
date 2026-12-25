@@ -26,3 +26,5 @@ jobs:
 
       - run: node --check public/assets/polls.js && node --check public/assets/inventory-fallback.js
       - run: php tests/polls.php
+
+      - run: node tests/address-picker.js
