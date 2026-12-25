@@ -1,6 +1,6 @@
 'use strict';
-const SHELLCACHE='terrain-shell-v11', MAPCACHE='terrain-map-v1', PREF='terrain-map-preference', ENTRY_LIMIT=100, MAX_ENTRY=230*1024;
-const SHELL=['./offline.html','./assets/app.css','./assets/app.css?v=15','./assets/icon.svg','./assets/map.js','./assets/polls.js?v=1','./assets/map-config.php','./assets/map-config.json','./assets/street-selection.js','./assets/panneaux.geojson','./assets/app.js','./assets/app.js?v=3','./assets/i18n.php?v=2','./assets/favicon-map.png'];
+const SHELLCACHE='terrain-shell-v12', MAPCACHE='terrain-map-v1', PREF='terrain-map-preference', ENTRY_LIMIT=100, MAX_ENTRY=230*1024;
+const SHELL=['./offline.html','./assets/app.css','./assets/app.css?v=16','./assets/icon.svg','./assets/map.js','./assets/polls.js?v=1','./assets/map-config.php','./assets/map-config.json','./assets/street-selection.js','./assets/panneaux.geojson','./assets/app.js','./assets/app.js?v=3','./assets/i18n.php?v=2','./assets/favicon-map.png'];
 const LIBS=['https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js','https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css'];
 const prefKey=new URL('./offline-pref',self.registration.scope).href;
 let sequence=Promise.resolve();
