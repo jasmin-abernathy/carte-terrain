@@ -1,6 +1,6 @@
 'use strict';
-const SHELLCACHE='terrain-shell-v10', MAPCACHE='terrain-map-v1', PREF='terrain-map-preference', ENTRY_LIMIT=100, MAX_ENTRY=230*1024;
-const SHELL=['./offline.html','./assets/app.css','./assets/app.css?v=14','./assets/icon.svg','./assets/map.js','./assets/map-config.php','./assets/map-config.json','./assets/street-selection.js','./assets/panneaux.geojson','./assets/app.js','./assets/app.js?v=3','./assets/i18n.php?v=2','./assets/favicon-map.png'];
+const SHELLCACHE='terrain-shell-v11', MAPCACHE='terrain-map-v1', PREF='terrain-map-preference', ENTRY_LIMIT=100, MAX_ENTRY=230*1024;
+const SHELL=['./offline.html','./assets/app.css','./assets/app.css?v=15','./assets/icon.svg','./assets/map.js','./assets/polls.js?v=1','./assets/map-config.php','./assets/map-config.json','./assets/street-selection.js','./assets/panneaux.geojson','./assets/app.js','./assets/app.js?v=3','./assets/i18n.php?v=2','./assets/favicon-map.png'];
 const LIBS=['https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js','https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css'];
 const prefKey=new URL('./offline-pref',self.registration.scope).href;
 let sequence=Promise.resolve();
@@ -11,4 +11,5 @@ const enabled=async()=>Boolean(await (await caches.open(PREF)).match(prefKey));
 self.addEventListener('message',e=>{if(e.data?.type!=='map-cache'||typeof e.data.enabled!=='boolean')return;e.waitUntil((async()=>{if(e.data.enabled){await (await caches.open(PREF)).put(prefKey,new Response('yes'));}else{await caches.delete(PREF);await caches.delete(MAPCACHE);}e.source?.postMessage({type:'map-cache-result',enabled:e.data.enabled});})());});
 async function cacheMap(request,response,library){if(!await enabled()||!response.ok||response.type==='opaque')return;const bytes=(await response.clone().arrayBuffer()).byteLength;if(bytes>(library?3*1024*1024:MAX_ENTRY))return;const cache=await caches.open(MAPCACHE);await cache.put(request,response);let keys=await cache.keys();let tiles=keys.filter(k=>!LIBS.includes(k.url));while(tiles.length>ENTRY_LIMIT){await cache.delete(tiles.shift());}}
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET')return;const library=LIBS.includes(u.href);if(u.origin!==self.location.origin||library){e.respondWith((async()=>{if(!library&&!(await mapOrigins).has(u.origin))return fetch(e.request);try{const r=await fetch(e.request);const copy=r.clone();sequence=sequence.catch(()=>{}).then(()=>cacheMap(e.request,copy,library));e.waitUntil(sequence.catch(()=>{}));return r;}catch{const saved=await (await caches.open(MAPCACHE)).match(e.request);return saved||Response.error();}})());return;}if(u.origin!==self.location.origin)return;if(e.request.mode==='navigate'){e.respondWith(fetch(e.request).catch(()=>caches.match('./offline.html')));return;}if(SHELL.some(x=>u.href===new URL(x,self.registration.scope).href))e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)));});
+
 
