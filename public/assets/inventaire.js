@@ -65,12 +65,14 @@
     });
     map.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
 
-    let once=false,visible=true;
+    let once=false,visible=true,selectedInventoryId=null;
+    function inventorySelectionValue(selectedValue,normalValue){return selectedInventoryId===null?normalValue:['case',['==',['to-string',['get','id']],String(selectedInventoryId)],selectedValue,normalValue];}
+    function selectInventoryPoint(id){selectedInventoryId=id==null?null:String(id);if(!map.getLayer('inventory-points'))return;map.setPaintProperty('inventory-points','circle-stroke-width',inventorySelectionValue(4,1.5));map.setPaintProperty('inventory-points','circle-stroke-color',inventorySelectionValue('#172e2a','#fff'));map.setLayoutProperty('inventory-points','circle-sort-key',inventorySelectionValue(1,0));}
     const add=()=>{
       if(once)return;once=true;
       map.addSource('inventory',{type:'geojson',data:data,attribution:cfg.inventory_attribution==='Inventaire public local'?ctT('Inventaire public local'):cfg.inventory_attribution});
       map.addLayer({
-        id:'inventory-points',type:'circle',source:'inventory',
+        id:'inventory-points',type:'circle',source:'inventory',layout:{'circle-sort-key':inventorySelectionValue(1,0)},
         paint:{
           'circle-radius':['interpolate',['linear'],['zoom'],9,4,14,7,18,9],
           'circle-color':[
@@ -80,8 +82,8 @@
             ['==',['get','precision'],'municipale'],'#125383',
             '#72b9e5'
           ],
-          'circle-stroke-width':1.5,
-          'circle-stroke-color':'#fff'
+          'circle-stroke-width':inventorySelectionValue(4,1.5),
+          'circle-stroke-color':inventorySelectionValue('#172e2a','#fff')
         }
       });
       if(!visible)map.setLayoutProperty('inventory-points','visibility','none');
@@ -128,6 +130,7 @@
       body.className='panel-popup';
       const f=ev.features[0];
       const p=f.properties;
+      selectInventoryPoint(p.id);
       const c=f.geometry.coordinates;
 
       const title=document.createElement('b');
@@ -205,7 +208,9 @@
         body.append(form);
       }
 
-      popup=new maplibregl.Popup({maxWidth:'320px'}).setLngLat(ev.lngLat).setDOMContent(body).addTo(map);
+      const nextPopup=new maplibregl.Popup({maxWidth:'320px'}).setLngLat(ev.lngLat).setDOMContent(body).addTo(map);
+      popup=nextPopup;
+      nextPopup.on('close',()=>{if(popup===nextPopup){popup=null;selectInventoryPoint(null);}});
     });
 
     map.on('error',()=>{if(!once&&status)status.textContent=ctT('Le fond de carte est momentanément indisponible.');});

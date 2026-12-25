@@ -18,7 +18,7 @@
     if(document.getElementById('map').dataset.fallbackNotice==='1'){
       const note=document.createElement('p');note.setAttribute('role','status');note.textContent=ctT('Mode de secours : la carte principale n’a pas pu démarrer.');legend.after(note);
     }
-    const script=document.createElement('script');script.src='assets/inventaire.js?v=5';document.head.append(script);
+    const script=document.createElement('script');script.src='assets/inventaire.js?v=6';document.head.append(script);
   }
   window.addEventListener('error', e => {
     const source=e.filename || (e.target?.tagName==='SCRIPT' ? e.target.src : '');

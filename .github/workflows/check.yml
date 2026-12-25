@@ -31,3 +31,4 @@ jobs:
       - run: node tests/document-scroll.js
       - run: php tests/backup-download.php
       - run: node tests/offline-policy.js
+      - run: node tests/panel-selection.js
