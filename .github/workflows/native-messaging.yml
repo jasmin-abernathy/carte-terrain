@@ -1,7 +1,7 @@
 name: Carte Terrain - moteur natif
 on:
   push:
-    branches: ['feature/native-messaging']
+    branches: ['feature/native-messaging', 'feature/simple-member-join']
   workflow_dispatch:
 permissions:
   contents: read
@@ -85,20 +85,20 @@ jobs:
         working-directory: engine/apps/multiplatform
         run: |
           printf 'application_id.suffix=\napp.name=Carte Terrain\ndebuggable=false\n' > local.properties
-          ./gradlew --no-daemon --max-workers=1 -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" -Pkotlin.compiler.execution.strategy=in-process -Pandroid.injected.build.abi=arm64-v8a -Pandroid.injected.testOnly=false -PvergerVersionCode=6 -PvergerVersionName=1.3.0 :android:testFossDebugUnitTest :android:assembleFossDebug
+          ./gradlew --no-daemon --max-workers=1 -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" -Pkotlin.compiler.execution.strategy=in-process -Pandroid.injected.build.abi=arm64-v8a -Pandroid.injected.testOnly=false -PvergerVersionCode=7 -PvergerVersionName=1.3.1 :android:testFossDebugUnitTest :android:assembleFossDebug
       - name: Verify identity and native contents
         run: |
           set -euo pipefail
           apk=engine/apps/multiplatform/android/build/intermediates/apk/foss/debug/android-foss-arm64-v8a-debug.apk
           test -s "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > /tmp/ct-badging
-          grep -F "package: name='org.lepotager.carteterrain' versionCode='6'" /tmp/ct-badging
+          grep -F "package: name='org.lepotager.carteterrain' versionCode='7'" /tmp/ct-badging
           grep -F "launchable-activity: name='org.lepotager.carteterrain.MainActivity'" /tmp/ct-badging
           ! grep -F 'application-debuggable' /tmp/ct-badging
           unzip -Z1 "$apk" > /tmp/ct-apk-files
           for lib in libsimplex.so libsupport.so libapp-lib.so; do grep -Fx "lib/arm64-v8a/$lib" /tmp/ct-apk-files; done
           mkdir -p dist
-          cp "$apk" dist/carte-terrain-1.3.0-candidate.apk
+          cp "$apk" dist/carte-terrain-1.3.1-candidate.apk
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:

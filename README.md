@@ -72,17 +72,15 @@ La sélection de voies permet de récupérer les tronçons visibles raccordés. 
 
 ## Messagerie sécurisée
 
-Le menu Messages ouvre l’accès à une messagerie externe chiffrée de bout en bout via un client compatible (le client Android de Verger Associations ou le client de bureau). Aucun nouveau message, clé privée ou pièce jointe de conversation n’est envoyé au serveur Carte Terrain.
+Le menu Messages ouvre la messagerie. Dans l’application Android 1.3 ou ultérieure, le moteur est intégré : un administrateur crée l’espace depuis Admin, et les comptes autorisés le rejoignent depuis Messages. Le site web ne contient pas le moteur. Aucun nouveau message, clé privée ou pièce jointe de conversation n’est envoyé au serveur.
 
-1. Dans le client de messagerie, créer un **groupe privé** (pas un canal) et activer l’approbation des nouveaux membres.
-2. Dans Carte Terrain, ouvrir **Admin → Messagerie sécurisée**, coller le lien de groupe HTTPS et enregistrer. Les comptes autorisés peuvent ensuite ouvrir ce lien ou le copier dans leur client.
-3. Vérifier les identités/codes de sécurité dans le client. Retirer également un membre du groupe dans le client lorsqu’on révoque son compte Carte Terrain. Les notifications, sauvegardes et conversations privées sont gérées par le client.
+1. Dans l’application, un administrateur ouvre **Admin**, puis **Créer l’espace messagerie**.
+2. Les autres comptes autorisés ouvrent **Messages**. L’adhésion et les codes de sécurité se vérifient dans l’application.
+3. Pour exclure un compte, retire aussi son accès dans l’application. Le site ne peut pas révoquer une adhésion déjà acceptée.
 
-Les anciens messages sont migrés en lecture seule vers une archive AES-256-GCM chiffrée au repos, à partir du secret de configuration de l’instance. **Ce n’est pas du chiffrement de bout en bout** : le serveur peut toujours déchiffrer cet historique. Conserver le secret de configuration séparément des sauvegardes SQLite ; les anciennes copies, journaux et exports ne sont pas chiffrés rétroactivement. Les archives personnelles contiennent les messages anciens sous forme chiffrée, lisible par l’instance possédant le secret. Les anciens brouillons restent sur l’appareil, sans envoi automatique. Les nouvelles conversations ne figurent pas dans les sauvegardes Carte Terrain.
+Les anciens messages sont migrés en lecture seule vers une archive AES-256-GCM chiffrée au repos, à partir du secret de configuration de l’instance. **Ce n’est pas du chiffrement de bout en bout** : le serveur peut toujours déchiffrer cet historique. Conserver le secret de configuration séparément des sauvegardes SQLite ; les anciennes copies, journaux et exports ne sont pas chiffrés rétroactivement. Les archives personnelles contiennent les messages anciens sous forme chiffrée, lisible par l’instance possédant le secret. Les anciens brouillons restent sur l’appareil, sans envoi automatique. Les nouvelles conversations ne figurent pas dans les sauvegardes.
 
-Le client de messagerie compatible utilise le moteur libre [SimpleX Chat](https://github.com/simplex-chat/simplex-chat), comme le client Android Verger Associations ; aucune implémentation cryptographique de ce protocole n’est réécrite dans Carte Terrain. Le navigateur ou l’APK ouvre le client externe : la messagerie n’est pas directement incorporée à la page web.
-
-Ne jamais publier `private/config.php`, `private/auth.sqlite`, les sessions, les sauvegardes ni les journaux locaux. Configurer les rôles selon les besoins et maintenir PHP à jour.
+L’application Android 1.3 ou ultérieure intègre le moteur de messagerie chiffrée. Le site web ne l’incorpore pas et ne lance pas un client séparé : il donne seulement l’accès aux comptes autorisés. Le moteur intégré est une adaptation du logiciel libre [SimpleX Chat](https://github.com/simplex-chat/simplex-chat), conservée sous sa licence d’origine ; cette mention est une attribution, pas le nom du produit. Aucune implémentation cryptographique de ce protocole n’est réécrite ici.
 
 ## 7. Sauvegardes et mises à jour
 
@@ -116,7 +114,7 @@ Vérifier ensuite depuis le navigateur HTTPS : connexion admin, création d'un c
 Sources et crédits : [MapLibre](https://maplibre.org/), [OpenFreeMap](https://openfreemap.org/), [OpenStreetMap](https://www.openstreetmap.org/copyright), [IGN](https://www.data.gouv.fr/dataservices/api-geoplateforme-geocodage), [Geo API](https://geo.api.gouv.fr/). Le dépôt ne contient pas de licence explicite de réutilisation : la visibilité publique ne constitue pas à elle seule une licence open source.
 
 
-## Application Android (version 1.2.0)
+## Application Android (version publiée 1.3.0)
 
 - [Télécharger l’APK](https://github.com/jasmin-abernathy/carte-terrain/releases) (Android 8.0+).
 - Ouvrir votre instance HTTPS dans le navigateur, cliquer sur **Application Android**, puis copier le code CT1. Dans l’application, coller le code ou saisir directement l’adresse HTTPS. Vérifier le serveur affiché, confirmer et se connecter avec son compte habituel.
@@ -155,9 +153,9 @@ Optional TOTP is offered after sign-in; keep recovery codes. TOTP encryption req
 
 ### Android 1.2 / Offline
 
-La file IndexedDB conserve les formulaires terrain et les notes avec photos (4 Mo maximum par envoi local). Les écritures sont dédupliquées côté serveur. Les favoris, mouvements de matériel et documents peuvent aussi être mis en file (documents jusqu’à 8 Mo, selon la limite serveur). Les suppressions et réglages administratifs restent en ligne. Android permet de choisir des fichiers et d’enregistrer les téléchargements via le système. Les notifications de messagerie sont gérées par le client externe.
+La file IndexedDB conserve les formulaires terrain et les notes avec photos (4 Mo maximum par envoi local). Les écritures sont dédupliquées côté serveur. Les favoris, mouvements de matériel et documents peuvent aussi être mis en file (documents jusqu’à 8 Mo, selon la limite serveur). Les suppressions et réglages administratifs restent en ligne. Android permet de choisir des fichiers et d’enregistrer les téléchargements via le système. Les notifications de messagerie sont gérées par le moteur intégré à l’application Android.
 
-IndexedDB stores map forms and photo notes (up to 4 MB per local entry), with server-side duplicate prevention. Favorites, stock movements and documents can also be queued (documents up to 8 MB, subject to server limits). Deletions and administration remain online. Android uses the system file picker and document export. Conversation notifications are handled by the external messaging client.
+IndexedDB stores map forms and photo notes (up to 4 MB per local entry), with server-side duplicate prevention. Favorites, stock movements and documents can also be queued (documents up to 8 MB, subject to server limits). Deletions and administration remain online. Android uses the system file picker and document export. Conversation notifications are handled by the built-in Android messaging engine.
 
 
 
@@ -171,3 +169,8 @@ The three map views share the same basemap: overview, points and streets. Polls 
 ### Saisies terrain hors connexion
 
 Activer la saisie hors connexion dans **Outils → Hors connexion** avant de perdre le réseau. Choisir la synchronisation automatique sur toute connexion, uniquement lorsque le Wi-Fi est identifié, ou manuelle. Les formulaires utilisables après réouverture sont disponibles sur la page hors connexion ; utiliser le GPS ou saisir l’adresse et la commune. L’adresse sera recherchée au retour du réseau. Les saisies restent sur l’appareil jusqu’à confirmation de l’enregistrement par l’instance. Rouvrir avec le même compte pour synchroniser ; le navigateur ne peut pas toujours reconnaître le type de réseau, auquel cas le mode Wi-Fi seul ne transmet rien automatiquement. Ne pas effacer les données de l’application avant la synchronisation.
+
+
+### Adhésion simplifiée (candidate Android 1.3.1)
+
+Une fois le salon créé, tout compte connecté disposant de l’accès Messages ouvre cet onglet : le premier lancement demande seulement un pseudo et, facultativement, une photo. Les conditions des relais restent à confirmer explicitement ; le client utilise ensuite le lien autorisé de l’instance pour rejoindre automatiquement le salon. Les règles d’admission du groupe et les droits des comptes restent applicables. Le moteur peut attendre la disponibilité du téléphone responsable. Le profil local est conservé : aucune seconde inscription, numéro de téléphone ou adresse e-mail n’est nécessaire. La candidate doit être compilée, signée et testée sur deux appareils avant distribution.

@@ -27,7 +27,13 @@ ensure(ct_secure_group_link('https://simplex.chat/contact#/?smp=smp%3A%2F%2Ftest
 ensure(ct_secure_native_app('Mozilla/5.0 CarteTerrainAndroid/1.3.0')===true,'native 1.3 rejected');
 ensure(ct_secure_native_app('CarteTerrainAndroid/1.4.2 Extra')===true,'later native rejected');
 ensure(ct_secure_native_app('CarteTerrainAndroid/1.2.0')===false,'old shell treated as engine');
+$owner=hash('sha256','synthetic-owner');
+ensure(ct_secure_reservation_owner($owner.':'.(time()+900),time())===$owner,'active reservation lost');
+ensure(ct_secure_reservation_owner($owner.':'.(time()-5),time())==='','expired reservation kept');
+ensure(ct_secure_reservation_owner($owner,time())==='','unstamped reservation kept');
 $view=file_get_contents(__DIR__.'/../private/secure_messaging_view.php');
 ensure(is_string($view)&&!str_contains($view,'simplex.chat')&&!str_contains($view,'verger.lepotager.org'),'external messenger promo remains');
 ensure(str_contains($view,"Créer l’espace messagerie"),'creation button missing');
+ensure(ct_secure_reservation_owner($owner.':100',100)==='','reservation must expire at deadline');
+ensure(str_contains($view,'Rejoindre / ouvrir la messagerie'),'join button missing');
 echo "Secure archive and group-link checks passed\n";

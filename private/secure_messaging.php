@@ -81,13 +81,22 @@ function ct_secure_native_app(string $agent): bool {
  if(!preg_match('/(?:^|\s)CarteTerrainAndroid\/(\d+)\.(\d+)\.(\d+)(?:\s|$)/',$agent,$m))return false;
  return ((int)$m[1])*1000000+((int)$m[2])*1000+(int)$m[3]>=1003000;
 }
+function ct_secure_reservation_owner(string $stored,int $now): string {
+ if(!preg_match('/^([a-f0-9]{64}):([1-9][0-9]{0,11})$/D',$stored,$m))return '';
+ return (int)$m[2]>$now?$m[1]:'';
+}
 function ct_secure_group_action(PDO $db,array $me): never {
  if(empty($me['admin'])||!ctw_allowed($db,$me,'chat')){http_response_code(403);exit;}
  $back=post('return_to')==='admin'?'./?admin=1#secure-messaging-admin':'./?chat=1';
  $url=post('group_link');
  if($url===''){$value='';}
  else{$value=ct_secure_group_link($url);if($value===null){$_SESSION['secure_error']=ctw('Lien de groupe invalide. Copie le lien d’invitation HTTPS depuis le client de messagerie.','Invalid group link. Copy the HTTPS invitation link from the messaging client.');redirect($back);}}
- ctw_set($db,'secure_group_link',$value);
+ $db->exec('BEGIN IMMEDIATE');
+ try {
+  ctw_set($db,'secure_group_link',$value);
+  ctw_set($db,'secure_native_reservation','');
+  $db->exec('COMMIT');
+ }catch(Throwable $err){$db->exec('ROLLBACK');throw $err;}
  $_SESSION['secure_notice']=ctw('Accès au groupe mis à jour.','Group access updated.');
  redirect($back);
 }
@@ -100,24 +109,26 @@ function ct_secure_native_registry(PDO $db,?array $me,array $config): never {
  if(!in_array($method,['GET','POST'],true))cts_json(['error'=>'Method not allowed'],405);
  $device=$method==='POST'?post('device'):'';
  $operation=$method==='POST'?post('operation'):'read';
- if($method==='POST'&&(!hash_equals($_SESSION['csrf'],post('csrf'))||!preg_match('/^[a-f0-9-]{36}$/D',$device)))cts_json(['error'=>'Forbidden'],403);
+ if($method==='POST'&&(!is_string($_SESSION['csrf']??null)||!hash_equals($_SESSION['csrf'],post('csrf'))||!preg_match('/^[a-f0-9-]{36}$/D',$device)))cts_json(['error'=>'Forbidden'],403);
  if(!in_array($operation,['read','reserve','publish','report'],true))cts_json(['error'=>'Unknown operation'],400);
  $admin=!empty($me['admin']);
  if($operation!=='read'&&!$admin)cts_json(['error'=>'Forbidden'],403);
  $owner=hash_hmac('sha256',$me['login'].'|'.$device,$config['secret']);
  $db->exec('BEGIN IMMEDIATE');
  try {
+  $now=time();
   $link=ct_secure_group_link(ctw_setting($db,'secure_group_link',''));
-  $reservation=ctw_setting($db,'secure_native_reservation','');
+  $reservation=ct_secure_reservation_owner(ctw_setting($db,'secure_native_reservation',''),$now);
   if($operation==='reserve'&&$link===null){
    if($reservation!==''&&!hash_equals($reservation,$owner)){$db->exec('ROLLBACK');cts_json(['error'=>'Creation already reserved'],409);}
-   ctw_set($db,'secure_native_reservation',$owner);$reservation=$owner;
+   ctw_set($db,'secure_native_reservation',$owner.':'.($now+900));$reservation=$owner;
   }
   if($operation==='publish'){
    $candidate=ct_secure_group_link(post('link'));
    if($candidate===null){$db->exec('ROLLBACK');cts_json(['error'=>'Invalid invitation'],400);}
-   if($reservation===''||!hash_equals($reservation,$owner)||($link!==null&&!hash_equals($link,$candidate))){$db->exec('ROLLBACK');cts_json(['error'=>'Creation not authorized'],409);}
+   if(($link===null&&($reservation===''||!hash_equals($reservation,$owner)))||($link!==null&&!hash_equals($link,$candidate))){$db->exec('ROLLBACK');cts_json(['error'=>'Creation not authorized'],409);}
    ctw_set($db,'secure_group_link',$candidate);$link=$candidate;
+   ctw_set($db,'secure_native_reservation','');$reservation='';
   }
   $db->exec('COMMIT');
  }catch(Throwable $err){$db->exec('ROLLBACK');throw $err;}
