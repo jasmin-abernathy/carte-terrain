@@ -27,7 +27,23 @@
  const put=d=>tx('readwrite',s=>s.put(d)),remove=id=>tx('readwrite',s=>s.delete(id));
  const status=document.getElementById('ct-sync-status'),list=document.getElementById('ct-sync-list'),setting=document.getElementById('ct-sync-enabled');let busy=false;
  function say(s){if(status)status.textContent=s;}
- async function render(){if(!list)return;try{list.replaceChildren();let rows=await get();for(const d of rows){const row=document.createElement('p');row.textContent=d.title+' — '+(d.error||t('En attente','Pending'));const b=document.createElement('button');b.type='button';b.textContent=t('Retirer','Remove');b.onclick=async()=>{if(confirm(t('Supprimer ce brouillon ?','Delete this draft?'))){await remove(d.id);render();}};row.append(' ',b);list.append(row);}if(!rows.length)list.textContent=t('Aucun envoi en attente.','No pending uploads.');}catch{say(t('Stockage local indisponible.','Local storage unavailable.'));}}
+ async function render(){
+   if(!list)return;
+   try{
+     const rows=await get(),count=document.getElementById('ct-sync-count');list.replaceChildren();
+     if(count){count.hidden=false;count.textContent=String(rows.length);}
+     for(const d of rows){
+       const row=document.createElement('div');row.className='ct-sync-row';
+       const copy=document.createElement('div');copy.className='ct-sync-row-copy';
+       const title=document.createElement('strong');title.textContent=d.title;
+       const info=document.createElement('small');info.textContent=d.error||t('En attente','Pending');copy.append(title,info);
+       const b=document.createElement('button');b.type='button';b.textContent=t('Retirer','Remove');b.setAttribute('aria-label',t('Retirer : ','Remove: ')+d.title);
+       b.onclick=async()=>{if(confirm(t('Supprimer ce brouillon ?','Delete this draft?'))){await remove(d.id);render();}};
+       row.append(copy,b);list.append(row);
+     }
+     if(!rows.length){const empty=document.createElement('p');empty.className='ct-sync-empty';empty.textContent=t('Aucun envoi en attente.','No pending uploads.');list.append(empty);}
+   }catch{say(t('Stockage local indisponible.','Local storage unavailable.'));}
+ }
  async function enqueue(body){const rows=await get();if(rows.length>=50)throw Error(t('File pleine.','Queue full.'));
  const entries=[...body.entries()].filter(([k,v])=>!['csrf','ajax','account','request_id'].includes(k)&&(!(v instanceof Blob)||v.size>0));let size=0;for(const [,v] of entries)size+=v instanceof Blob?v.size:String(v).length;if(size>(body.get('action')==='ct_document'?9:4)*1024*1024)throw Error(t('Fichier trop volumineux.','File too large.'));
  const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');const action=String(body.get('action'));const draft={id,key,action,entries,title:String(body.get('title')||body.get('name')||body.get('street')||action),created:Date.now()};await put(draft);return draft;}
@@ -60,9 +76,13 @@
  if(data)return data;
  const err=new Error(t('Enregistré sur cet appareil. Envoi selon tes réglages.','Saved on this device. Upload according to your settings.'));err.ctQueued=true;throw err;
  }};
- const network=document.getElementById('ct-sync-network');if(network){network.value=mode();network.onchange=()=>{write(modeKey,network.value);remember();flush();};}
- if(setting){setting.checked=active();setting.onchange=()=>{if(!write(enabledKey,setting.checked?'1':'0')){setting.checked=false;return;}remember();if(setting.checked)flush();};}
- document.getElementById('ct-sync-now')?.addEventListener('click',()=>flush(true));
+ const network=document.getElementById('ct-sync-network');
+ const choices=network?[...network.querySelectorAll('input[type="radio"]')]:[],enabledState=document.getElementById('ct-sync-enabled-state'),wifiHelp=document.getElementById('ct-sync-wifi-help');
+ function refreshControls(){if(setting)setting.checked=active();for(const choice of choices)choice.checked=choice.value===mode();if(enabledState)enabledState.textContent=active()?t('Activé sur cet appareil','Enabled on this device'):t('Désactivé sur cet appareil','Disabled on this device');if(wifiHelp)wifiHelp.hidden=mode()!=='wifi';}
+ refreshControls();
+ for(const choice of choices)choice.addEventListener('change',()=>{if(choice.checked){if(!write(modeKey,choice.value))say(t('Réglage non enregistré.','Setting not saved.'));refreshControls();remember();flush();}});
+ if(setting)setting.onchange=()=>{if(!write(enabledKey,setting.checked?'1':'0')){say(t('Stockage local indisponible.','Local storage unavailable.'));refreshControls();return;}refreshControls();remember();if(setting.checked)flush();};
+ document.getElementById('ct-sync-now')?.addEventListener('click',async ev=>{if(!active()){say(t('Active le mode hors connexion pour synchroniser.','Enable offline mode to sync.'));return;}if(!navigator.onLine){say(t('Pas de connexion. Tes saisies restent sur cet appareil.','No connection. Your entries remain on this device.'));return;}if(busy)return;const button=ev.currentTarget;button.disabled=true;say(t('Synchronisation en cours…','Synchronizing…'));try{await flush(true);const pending=await get();say(pending.length?t('Des saisies restent en attente. Vérifie la liste ci-dessous.','Some entries are still pending. Check the list below.'):t('Tout est synchronisé.','All entries synchronized.'));}catch{say(t('Synchronisation indisponible. Réessaie plus tard.','Sync unavailable. Try again later.'));}finally{button.disabled=false;}});
  document.querySelectorAll('form.ct-form').forEach(form=>{const action=form.querySelector('[name=action]')?.value;if(action!=='ct_note'&&!workspace.has(action))return;form.addEventListener('submit',async ev=>{if(!active())return;ev.preventDefault();const button=form.querySelector('button[type=submit]');if(button?.disabled)return;if(button)button.disabled=true;try{await window.CTOffline.submit(new FormData(form));form.reset();location.reload();}catch(err){if(err.ctQueued)form.reset();alert(err.message);}finally{if(button)button.disabled=false;render();}});});
   // A static, cached screen is available even after the map/app is reopened offline.
  const form=document.getElementById('ct-offline-entry');let entryDirty=false,reconnectRequested=false;
@@ -85,5 +105,5 @@
    }catch(e){entryStatus.textContent=e.message;}finally{button.disabled=false;}});
  }
 
- addEventListener('online',()=>{if(offlinePage){say(t('Réseau disponible : reconnecte-toi pour synchroniser.','Network available: reconnect to sync.'));reconnect();}else flush();});navigator.connection?.addEventListener?.('change',()=>{if(offlinePage)reconnect();else flush();});addEventListener('storage',render);setInterval(()=>flush(),30000);
+ addEventListener('online',()=>{if(offlinePage){say(t('Réseau disponible : reconnecte-toi pour synchroniser.','Network available: reconnect to sync.'));reconnect();}else flush();});navigator.connection?.addEventListener?.('change',()=>{if(offlinePage)reconnect();else flush();});addEventListener('storage',()=>{refreshControls();render();});setInterval(()=>flush(),30000);
 })();
