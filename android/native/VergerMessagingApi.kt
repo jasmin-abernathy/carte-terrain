@@ -73,6 +73,8 @@ internal object VergerMessagingApi {
   }
   fun request(token: String, method: String = "GET", suffix: String = "", body: JSONObject? = null): JSONObject {
     val session = sessions[token] ?: error("Reconnectez-vous à Carte Terrain.")
+    // Refresh a short-lived reservation after a slow local profile/group setup.
+    if (method == "PUT") request(token, "POST", "/reserve", JSONObject())
     synchronized(session) {
       val connection = URL(session.endpoint).openConnection() as HttpURLConnection
       try {

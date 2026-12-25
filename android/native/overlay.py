@@ -41,3 +41,23 @@ for p in (root/'apps/multiplatform/common/src/commonMain').rglob('*.xml'):
     content=p.read_text()
     changed=content.replace('Verger Associations','Carte Terrain').replace('SimpleX Chat','Carte Terrain')
     if changed!=content: p.write_text(changed)
+
+# Adapt only Carte Terrain's pinned engine; leave upstream/Verger builds unchanged.
+common=root/'apps/multiplatform/common/src/commonMain/kotlin/chat/simplex/common'
+shutil.copyfile(native/'CarteTerrainJoinProfile.kt',common/'views/CarteTerrainJoinProfile.kt')
+app=common/'App.kt'
+data=app.read_text()
+def replace_once(old,new):
+    global data
+    assert data.count(old)==1, 'Pinned onboarding source changed: '+old[:70]
+    data=data.replace(old,new,1)
+replace_once('''import chat.simplex.common.views.CreateFirstProfile''','''import chat.simplex.common.views.CreateFirstProfile\nimport chat.simplex.common.views.CarteTerrainJoinProfile''')
+replace_once('''OnboardingStage.Step1_SimpleXInfo -> if (vergerGroupOnly) VergerMessagingWelcome {
+                chatModel.controller.appPrefs.onboardingStage.set(OnboardingStage.Step2_CreateProfile)
+              } else SimpleXInfo(chatModel, onboarding = true)''','''OnboardingStage.Step1_SimpleXInfo -> if (vergerGroupOnly) CarteTerrainJoinProfile(chatModel) else SimpleXInfo(chatModel, onboarding = true)''')
+replace_once('''              OnboardingStage.Step2_CreateProfile -> CreateFirstProfile(chatModel) {}''','''              OnboardingStage.Step2_CreateProfile -> if (vergerGroupOnly) CarteTerrainJoinProfile(chatModel) else CreateFirstProfile(chatModel) {}''')
+replace_once('''              OnboardingStage.Step4_SetNotificationsMode -> YourNetworkView(chatModel)''','''              OnboardingStage.Step4_SetNotificationsMode -> if (vergerGroupOnly) OnboardingConditionsView(chatModel) else YourNetworkView(chatModel)''')
+# Use the nickname chosen by the user, not an automatically generated incognito name.
+replace_once('''apiConnect(null, chatModel.controller.appPrefs.incognito.get(), plan.connLink)''','''apiConnect(null, false, plan.connLink)''')
+replace_once('''val incognito = if (info.profileChangeProhibited) info.incognito else chatModel.controller.appPrefs.incognito.get()''','''val incognito = if (info.profileChangeProhibited) info.incognito else false''')
+app.write_text(data)

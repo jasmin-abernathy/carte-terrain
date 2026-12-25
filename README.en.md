@@ -64,13 +64,7 @@ The initial configuration is an example around Paris. Change the center, bounds,
 
 ## Secure messaging
 
-The Messages menu opens an external end-to-end encrypted messaging client (Verger Associations for Android or the compatible desktop client). No new conversation messages, conversation attachments or private keys are received by the Carte Terrain server.
-
-Create a private group (not a channel) in the client, require approval for new members, and paste the HTTPS invitation link into **Admin → Secure messaging** as an administrator. Authorized users can open or copy the link. Verify contacts' security codes in the client and revoke departing members there as well as in Carte Terrain. Notifications, private conversations and backups are managed in the messaging client.
-
-Older messages are migrated to a read-only AES-256-GCM archive encrypted at rest using the instance configuration secret. This is **not end-to-end encryption**; the server can decrypt the legacy archive. Keep the configuration secret separate from SQLite backups. Previous backups, logs and exports are not retroactively encrypted. Personal exports contain the encrypted legacy archive, readable with the instance secret. Old unsent drafts stay on the device. New conversations are not part of Carte Terrain backups.
-
-The compatible client uses the open-source [SimpleX Chat](https://github.com/simplex-chat/simplex-chat) engine, as does Verger Associations. It opens externally on the web or Android; it is not embedded in the web page.
+Android 1.3+ embeds the encrypted messaging engine. An administrator creates the group from Admin; authorized users join from Messages. The website contains no chat engine. New messages and private keys do not reach the Carte Terrain server. Legacy history is encrypted at rest (AES-256-GCM), not end-to-end. Keep the instance secret separately. Removing a website account does not remove existing group membership; revoke it in the native group too. The integrated engine adapts the open-source [SimpleX Chat](https://github.com/simplex-chat/simplex-chat), retaining its original license and attributions.
 
 ## 7. Backups and updates
 
@@ -125,3 +119,8 @@ The default browser favicon is the World Map icon (Twemoji), the same image used
 ## Credits
 
 [MapLibre](https://maplibre.org/), [OpenFreeMap](https://openfreemap.org/), [OpenStreetMap](https://www.openstreetmap.org/copyright), [IGN](https://www.data.gouv.fr/dataservices/api-geoplateforme-geocodage), [Geo API](https://geo.api.gouv.fr/). Favicon: World Map (U+1F5FA), Twemoji, © Twitter, Inc. and contributors, CC BY 4.0. The repository has no explicit reuse license; public visibility alone is not an open-source license.
+
+
+### Simplified joining (Android 1.3.1 candidate)
+
+Authorized users open Messages and provide a nickname and optional avatar. They explicitly confirm the relay terms, then the native engine joins the registered invitation. Existing account permissions and group admission rules still apply. The candidate must be built, signed and tested before release.
