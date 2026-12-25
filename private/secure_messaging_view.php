@@ -11,16 +11,16 @@ function ct_secure_view(PDO $db,array $me,array $config): void {
  <section class="ct-card ct-secure-chat" aria-labelledby="secure-chat-heading">
  <div class="ct-secure-intro"><span class="ct-secure-icon" aria-hidden="true">🔒</span><div><h2 id="secure-chat-heading"><?=e(ctw('Messagerie sécurisée','Secure messaging'))?></h2><p><?=e(ctw('Les nouveaux échanges sont chiffrés de bout en bout. Le serveur Carte Terrain ne reçoit ni les messages ni les clés privées.','New conversations are end-to-end encrypted. The Carte Terrain server receives neither messages nor private keys.'))?></p></div></div>
  <?php foreach(['secure_notice'=>'status','secure_error'=>'alert'] as $key=>$role):if(isset($_SESSION[$key])):?><p role="<?=e($role)?>"><?=e((string)$_SESSION[$key])?></p><?php unset($_SESSION[$key]);endif;endforeach;?>
- <?php if($native):?>
- <?php if($link):?><a class="button ct-secure-launch" href="./?ct_native_chat=1"><?=e(ctw('Ouvrir la messagerie','Open messaging'))?></a>
+ <?php if($link):?>
+ <a class="button ct-secure-launch" href="./?ct_native_chat=1"><?=e(ctw('Ouvrir la messagerie','Open messaging'))?></a>
+ <?php elseif(!empty($me['admin'])):?>
+ <a class="button ct-secure-launch" href="./?ct_native_chat=create"><?=e(ctw('Créer l’espace messagerie','Create messaging space'))?></a>
  <?php else:?><p class="ct-secure-empty"><?=e(ctw('L’espace de messagerie doit être créé par un administrateur.','An administrator must create the messaging space.'))?></p><?php endif;?>
- <?php if(!empty($me['admin'])):?><a class="button ct-secure-launch" href="./?ct_native_chat=<?= $link?'1':'create' ?>"><?=e($link?ctw('Ouvrir l’espace de messagerie','Open messaging space'):ctw('Créer l’espace messagerie','Create messaging space'))?></a><?php endif;?>
- <?php else:?>
- <?php if(!empty($me['admin'])):?><a class="button ct-secure-launch" href="./?ct_native_chat=<?= $link?'1':'create' ?>"><?=e($link?ctw('Ouvrir l’espace de messagerie','Open messaging space'):ctw('Créer l’espace messagerie','Create messaging space'))?></a><?php endif;?>
+ <?php if(!$native):?>
  <p class="ct-secure-empty"><?=e(ctw('Le moteur de messagerie est dans l’application Android 1.3 ou ultérieure. Ce site ne lance pas un client séparé et ne reçoit ni les messages ni les clés.','The messaging engine is in the Android app 1.3 or later. This site does not launch a separate client and receives neither messages nor keys.'))?></p>
  <?php if($link):?>
  <details open><summary><?=e(ctw('Lien d’invitation','Invitation link'))?></summary><label><?=e(ctw('Dans l’application, ouvre Messages. Si l’espace ne s’ouvre pas seul, copie ce lien.','In the app, open Messages. If the space does not open by itself, copy this link.'))?><textarea readonly rows="3"><?=e($link)?></textarea></label></details>
- <?php else:?><p class="ct-secure-empty"><?=e(ctw('L’espace n’est pas encore créé. Un administrateur le crée avec le bouton ci-dessus, dans l’application Android.','The space has not been created yet. An administrator creates it with the button above, in the Android app.'))?></p><?php endif;?>
+ <?php endif;?>
  <?php endif;?>
  </section>
  <?php
