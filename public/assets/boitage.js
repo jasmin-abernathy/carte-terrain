@@ -87,7 +87,7 @@
     button.disabled = true;
     addStatus.textContent = ctT('Enregistrement…');
     try {
-      if ((!lat || !lng) && !(window.CTOffline?.active()&&!navigator.onLine)) {
+      if ((!lat || !lng) && !window.CTOffline?.active()) {
         const hits = await geocode(street + (commune ? ', ' + commune : ''));
         const hit = hits.find(feature => feature.properties && (feature.properties.type === 'street' || feature.properties.name)) || hits[0];
         if (!hit) throw new Error(ctT('Rue introuvable dans la zone. Sélectionne-la sur la carte.'));
