@@ -1,0 +1,66 @@
+name: Publication native signée 1.3.0
+on:
+  push:
+    branches: ['release/native-1.3.0']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: carte-terrain-native-candidate
+          run-id: 51809758899
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Reassemble the APK signed offline (no signing key in CI)
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          python3 - <<'PY'
+          import hashlib, pathlib, base64, gzip, json
+          src=pathlib.Path('candidate/carte-terrain-1.3.0-candidate.apk').read_bytes()
+          assert hashlib.sha256(src).hexdigest()=='ed4458cb9e8d8e8d120ade889f9d3d3465860feb1c20039c4736c9b98424568a'
+          ops=json.loads(gzip.decompress(base64.b64decode(pathlib.Path('android/native/signed-1.3.0.patch.b64').read_text())))
+          with open('dist/carte-terrain-1.3.0.apk','wb') as out:
+              for op in ops:
+                  if isinstance(op,list):
+                      offset,length=op
+                      assert 0<=offset<=len(src) and 0<=length<=len(src)-offset
+                      out.write(src[offset:offset+length])
+                  else:
+                      out.write(base64.b64decode(op,validate=True))
+          assert hashlib.sha256(pathlib.Path('dist/carte-terrain-1.3.0.apk').read_bytes()).hexdigest()=='27171c13373967be54197db7078f41e6970696ad2b70aa9cc02020d9bb8376ff'
+          PY
+      - name: Verify the stable certificate, package and version
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME/build-tools/35.0.0"
+          if ! test -x "$sdk/apksigner"; then "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;35.0.0'; fi
+          apk=dist/carte-terrain-1.3.0.apk
+          "$sdk/apksigner" verify --verbose --print-certs "$apk" | tee dist/CERTIFICATE.txt
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 52adf16429a38028d47aae1dcf43de6ad1c43b74133c4f75846fb8be283a593b' dist/CERTIFICATE.txt
+          "$sdk/aapt" dump badging "$apk" > /tmp/ct-badging
+          grep -F "package: name='org.lepotager.carteterrain' versionCode='6' versionName='1.3.0'" /tmp/ct-badging
+          ! grep -F 'application-debuggable' /tmp/ct-badging
+          (cd dist && sha256sum carte-terrain-1.3.0.apk > SHA256SUMS.txt)
+      - name: Publish permanent release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag=android-v1.3.0
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite." >&2
+            exit 1
+          fi
+          gh release create "$tag" dist/carte-terrain-1.3.0.apk dist/SHA256SUMS.txt dist/CERTIFICATE.txt --target "$GITHUB_SHA" --title "Carte Terrain Android 1.3.0" --latest --notes "Messagerie native intégrée, création de l’espace par un administrateur et connexion aux instances compatibles. APK Android arm64, signé avec le certificat stable Carte Terrain."
