@@ -11,7 +11,7 @@ function ctw_delete(string $action,string $tab,int $id): void {ctw_form($action,
 function ctw_focus($lat,$lng): string {return './?ct_focus='.rawurlencode((string)$lat.','.(string)$lng);}
 function ctw_date($time): string {return date(ctw('d/m/Y H:i','Y-m-d H:i'),(int)$time);}
 function ctw_get(string $k): string {return is_string($_GET[$k]??null)?trim($_GET[$k]):'';}
-$tabs=[];foreach(ctw_modules() as $key=>$name)if(ctw_allowed($db,$me,$key))$tabs[$key]=$name;
+$tabs=[];foreach(ctw_modules() as $key=>$name)if($key!=='polls'&&ctw_allowed($db,$me,$key))$tabs[$key]=$name;
 $tabs['security']=ctw('Sécurité','Security');
 if($me['admin'])$tabs['settings']=ctw('Réglages','Settings');
 $tab=ctw_get('tab');if(!isset($tabs[$tab]))$tab=array_key_first($tabs);
@@ -62,4 +62,5 @@ $users=['admin'=>ctw('Administrateur','Administrator')];foreach($db->query('SELE
 <section class="ct-card"><h2><?=ctw_label('Fonctions de l’instance','Instance features')?></h2><?php ctw_form('ct_settings','settings');foreach(ctw_modules() as $key=>$name):?><label class="ct-check"><input type="checkbox" name="module[<?=e($key)?>]" <?=ctw_setting($db,'module_'.$key,'1')==='1'?'checked':''?>> <?=e($name)?></label><?php endforeach;ctw_hidden('retention_days',ctw_setting($db,'retention_days','0'));ctw_end();?></section>
 <section class="ct-card"><h2><?=ctw_label('Droits par compte','Permissions by account')?></h2><p><?=ctw_label('Les droits de carte et de messagerie existants restent prioritaires.','Existing map and messaging permissions take precedence.')?></p><?php foreach($db->query('SELECT login,label FROM users ORDER BY label') as $u):?><details class="ct-item"><summary><?=ctw_h($u['label'])?></summary><?php ctw_form('ct_permissions','settings');ctw_hidden('login',$u['login']);$q=$db->prepare('SELECT module,allowed FROM ct_access WHERE login=?');$q->execute([$u['login']]);$access=array_column($q->fetchAll(),'allowed','module');foreach(ctw_modules() as $key=>$name)ctw_select('access['.$key.']',$name,['default'=>ctw('Par défaut','Default'),'1'=>ctw('Autoriser','Allow'),'0'=>ctw('Refuser','Deny')],(string)($access[$key]??'default'));ctw_end();?></details><?php endforeach;?></section>
 <?php endif;?></main>
+
 

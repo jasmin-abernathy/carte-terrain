@@ -22,3 +22,7 @@ jobs:
       - run: php public/assets/i18n.php > /tmp/ct-i18n.js && node --check /tmp/ct-i18n.js
 
 
+
+
+      - run: node --check public/assets/polls.js && node --check public/assets/inventory-fallback.js
+      - run: php tests/polls.php

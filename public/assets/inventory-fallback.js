@@ -4,6 +4,7 @@
   let failed = false, started = false;
   function showInventory() {
     if (started || !failed || !document.getElementById('map') || document.querySelector('#map .maplibregl-canvas')) return;
+    if(document.body.dataset.mapView==='streets')return;
     started = true;
     const legend = document.getElementById('panels-legend');
     if (!legend) return;
@@ -27,3 +28,4 @@
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',showInventory,{once:true});else showInventory();
   },true);
 })();
+

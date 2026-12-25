@@ -148,3 +148,11 @@ Optional TOTP is offered after sign-in; keep recovery codes. TOTP encryption req
 La file IndexedDB conserve les formulaires terrain et les notes avec photos (4 Mo maximum par envoi local). Les écritures sont dédupliquées côté serveur. Les messages, favoris, mouvements de matériel et documents peuvent aussi être mis en file (documents jusqu’à 8 Mo, selon la limite serveur). Les suppressions et réglages administratifs restent en ligne. Android permet de choisir des fichiers et d’enregistrer les téléchargements via le système. Les notifications Android sont facultatives, vérifiées périodiquement (15 minutes minimum, selon Android), sans contenu des messages dans le jeton. L’autorisation expire au bout de 30 jours et est révoquée à la déconnexion.
 
 IndexedDB stores map forms and photo notes (up to 4 MB per local entry), with server-side duplicate prevention. Messages, favorites, stock movements and documents can also be queued (documents up to 8 MB, subject to server limits). Deletions and administration remain online. Android uses the system file picker and document export. Optional Android notifications use periodic checks (at least 15 minutes, subject to Android scheduling); read-only tokens expire after 30 days or on sign-out.
+
+
+
+### Navigation et sondages / Navigation and polls
+
+Les trois vues de carte partagent le même fond : vue générale, points et rues. L’onglet Sondages permet de proposer des dates/heures et de recueillir les disponibilités. Les droits se règlent dans Outils → Paramètres. Les données sont conservées dans la base SQLite privée existante.
+
+The three map views share the same basemap: overview, points and streets. Polls let authorized users propose dates and times and collect availability. Access is managed in Tools → Settings. Data is stored in the existing private SQLite database.

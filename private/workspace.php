@@ -3,6 +3,7 @@ declare(strict_types=1);
 // Optional field tools. All new data lives in the existing private SQLite database.
 function ctw(string $fr,string $en): string {return function_exists('ct_lang')&&ct_lang()==='en'?$en:$fr;}
 function ctw_modules(): array {return [
+ 'polls'=>ctw('Sondages','Polls'),
  'field'=>ctw('Carnet terrain','Field notebook'),
  'stock'=>ctw('Matériel','Supplies'),
  'reports'=>ctw('Bilans','Reports'),
@@ -206,3 +207,4 @@ function ctw_csv(PDO $db,array $me): never {
  $out=fopen('php://output','wb');fwrite($out,"\xEF\xBB\xBF");fputcsv($out,[ctw('Commune','Municipality'),ctw('Passages','Visits'),ctw('Rues distinctes','Distinct streets')],';','"','');
  foreach($r['communes'] as $x){$v=(string)$x['commune'];if(preg_match('/^[\s]*[=+@-]/',$v))$v="'".$v;fputcsv($out,[$v,$x['count'],$x['streets']],';','"','');}fclose($out);exit;
 }
+
