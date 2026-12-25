@@ -74,11 +74,12 @@ function ct_secure_group_link(string $url): ?string {
 }
 function ct_secure_group_action(PDO $db,array $me): never {
  if(empty($me['admin'])||!ctw_allowed($db,$me,'chat')){http_response_code(403);exit;}
+ $back=post('return_to')==='admin'?'./?admin=1#secure-messaging-admin':'./?chat=1';
  $url=post('group_link');
  if($url===''){$value='';}
- else{$value=ct_secure_group_link($url);if($value===null){$_SESSION['secure_error']=ctw('Lien de groupe invalide. Copie le lien d’invitation HTTPS depuis le client de messagerie.','Invalid group link. Copy the HTTPS invitation link from the messaging client.');redirect('./?chat=1');}}
+ else{$value=ct_secure_group_link($url);if($value===null){$_SESSION['secure_error']=ctw('Lien de groupe invalide. Copie le lien d’invitation HTTPS depuis le client de messagerie.','Invalid group link. Copy the HTTPS invitation link from the messaging client.');redirect($back);}}
  ctw_set($db,'secure_group_link',$value);
  $_SESSION['secure_notice']=ctw('Accès au groupe mis à jour.','Group access updated.');
- redirect('./?chat=1');
+ redirect($back);
 }
 function ct_secure_legacy_error(): string {return ctw('Les anciens envois sont désactivés. Utilise la messagerie sécurisée.','Legacy sending is disabled. Use secure messaging.');}
