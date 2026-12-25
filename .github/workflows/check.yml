@@ -28,3 +28,4 @@ jobs:
       - run: php tests/polls.php
 
       - run: node tests/address-picker.js
+      - run: node tests/document-scroll.js
