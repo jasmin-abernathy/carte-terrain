@@ -49,6 +49,7 @@ if ($ready) {
     if ($me && !hash_equals(hash_hmac('sha256',$me['password'],$config['secret']), (string)($_SESSION['credential']??''))) {unset($_SESSION['user']); $me=null;}
     if($me){$mfa=ctm_row($db,$me['login']);if($mfa&&!hash_equals($mfa['epoch'],(string)($_SESSION['ctm_epoch']??''))){unset($_SESSION['user']);$me=null;}}
     if ($me && !isset($_GET['message_feed'])&&!isset($_GET['ct_unread'])) $_SESSION['last']=time();
+    if(isset($_GET['ct_native_messaging']))ct_secure_native_registry($db,$me,$config);
     if ($_SERVER['REQUEST_METHOD']==='POST') {
         if (!hash_equals($_SESSION['csrf'], post('csrf'))) {http_response_code(403); exit(ct_t('Requête expirée.'));}
         $action=post('action');

@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-// Legacy archive only. New conversations are handled by the external encrypted client.
+// Legacy archive only. New conversations use the encrypted messaging engine.
 // The server-side archive key is NOT an end-to-end encryption key.
 function ct_secure_key(array $config): string {
  if(!is_string($config['secret']??null)||strlen($config['secret'])<32)throw new RuntimeException('Archive key unavailable');
@@ -61,15 +61,20 @@ function ct_secure_payload(array $row,string $table,array $config): array {
 function ct_secure_group_link(string $url): ?string {
  $url=trim($url);
  if($url===''||strlen($url)>8192||preg_match('/[\x00-\x20\x7f]/',$url))return null;
+ if(str_starts_with($url,'simplex:/g#'))$url='https://simplex.chat/g#'.substr($url,strlen('simplex:/g#'));
  if(str_starts_with($url,'simplex:/contact#'))$url='https://simplex.chat/contact#'.substr($url,strlen('simplex:/contact#'));
  $p=parse_url($url);
- if(!$p||($p['scheme']??'')!=='https'||($p['host']??'')!=='simplex.chat'||($p['path']??'')!=='/contact'||isset($p['user'])||isset($p['pass'])||isset($p['port'])||isset($p['query']))return null;
+ if(!$p||($p['scheme']??'')!=='https'||isset($p['user'])||isset($p['pass'])||isset($p['port'])||isset($p['query']))return null;
+ $host=$p['host']??'';$path=$p['path']??'';
+ if($host!=='simplex.chat'&&!preg_match('/^smp[0-9]+\.(?:simplex\.im|simplexonflux\.com)$/D',$host))return null;
+ if(in_array($path,['/g','/g/'],true))return !empty($p['fragment'])?$url:null;
+ if(!in_array($path,['/contact','/contact/'],true))return null;
  $fragment=$p['fragment']??'';
  if(!str_starts_with($fragment,'/?'))return null;
  parse_str(substr($fragment,2),$query);
  if(!is_string($query['smp']??null)||!str_starts_with($query['smp'],'smp://')||!is_string($query['data']??null))return null;
  $data=json_decode($query['data'],true);
- if(!is_array($data)||($data['type']??'')!=='group'||!is_string($data['groupLinkId']??null)||$data['groupLinkId']==='')return null;
+ if(!is_array($data)||(isset($data['type'])&&$data['type']!=='group')||!is_string($data['groupLinkId']??null)||!preg_match('/^[A-Za-z0-9_=-]{8,256}$/D',$data['groupLinkId']))return null;
  return $url;
 }
 function ct_secure_group_action(PDO $db,array $me): never {
@@ -83,3 +88,38 @@ function ct_secure_group_action(PDO $db,array $me): never {
  redirect($back);
 }
 function ct_secure_legacy_error(): string {return ctw('Les anciens envois sont désactivés. Utilise la messagerie sécurisée.','Legacy sending is disabled. Use secure messaging.');}
+
+// Registry for the native client. The server sees a group invitation, never message bodies or private keys.
+function ct_secure_native_registry(PDO $db,?array $me,array $config): never {
+ if(!$me||!ctw_allowed($db,$me,'chat'))cts_json(['error'=>'Forbidden'],403);
+ $method=$_SERVER['REQUEST_METHOD']??'GET';
+ if(!in_array($method,['GET','POST'],true))cts_json(['error'=>'Method not allowed'],405);
+ $device=$method==='POST'?post('device'):'';
+ $operation=$method==='POST'?post('operation'):'read';
+ if($method==='POST'&&(!hash_equals($_SESSION['csrf'],post('csrf'))||!preg_match('/^[a-f0-9-]{36}$/D',$device)))cts_json(['error'=>'Forbidden'],403);
+ if(!in_array($operation,['read','reserve','publish','report'],true))cts_json(['error'=>'Unknown operation'],400);
+ $admin=!empty($me['admin']);
+ if($operation!=='read'&&!$admin)cts_json(['error'=>'Forbidden'],403);
+ $owner=hash_hmac('sha256',$me['login'].'|'.$device,$config['secret']);
+ $db->exec('BEGIN IMMEDIATE');
+ try {
+  $link=ct_secure_group_link(ctw_setting($db,'secure_group_link',''));
+  $reservation=ctw_setting($db,'secure_native_reservation','');
+  if($operation==='reserve'&&$link===null){
+   if($reservation!==''&&!hash_equals($reservation,$owner)){$db->exec('ROLLBACK');cts_json(['error'=>'Creation already reserved'],409);}
+   ctw_set($db,'secure_native_reservation',$owner);$reservation=$owner;
+  }
+  if($operation==='publish'){
+   $candidate=ct_secure_group_link(post('link'));
+   if($candidate===null){$db->exec('ROLLBACK');cts_json(['error'=>'Invalid invitation'],400);}
+   if($reservation===''||!hash_equals($reservation,$owner)||($link!==null&&!hash_equals($link,$candidate))){$db->exec('ROLLBACK');cts_json(['error'=>'Creation not authorized'],409);}
+   ctw_set($db,'secure_group_link',$candidate);$link=$candidate;
+  }
+  $db->exec('COMMIT');
+ }catch(Throwable $err){$db->exec('ROLLBACK');throw $err;}
+ $organization=hash_hmac('sha256','ct-native-chat-instance-v1',$config['secret']);
+ cts_json(['state'=>$link!==null?'ready':($reservation!==''?'reserved':'missing'),'link'=>$link,
+  'canCreate'=>$admin&&$link===null&&$reservation!==''&&hash_equals($reservation,$owner),
+  'admin'=>$admin,'organizationId'=>$organization,'accountId'=>hash_hmac('sha256','ct-native-account|'.$me['login'],$config['secret']),
+  'csrf'=>$_SESSION['csrf']]);
+}
