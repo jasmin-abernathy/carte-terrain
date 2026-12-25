@@ -304,3 +304,9 @@ body>.login{min-height:100vh;min-height:100dvh;flex:none}
 .chat-feed{flex:none;max-height:none;overflow:visible}
 .audit-list,#runs-list,#streets-list,.map-tools #results{max-height:none;overflow:visible}
 
+
+/* Keep the gesture explanation below the map, never over it. */
+#map .maplibregl-cooperative-gesture-screen{display:none!important}
+.map-gesture-hint{margin:0;padding:6px 12px;font-size:.8rem;color:inherit;text-align:center;flex:none}
+.map-gesture-hint .touch-hint{display:none}
+@media (pointer:coarse){.map-gesture-hint .touch-hint{display:inline}.map-gesture-hint .desktop-hint{display:none}}

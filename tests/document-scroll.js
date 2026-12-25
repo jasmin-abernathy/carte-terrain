@@ -8,3 +8,5 @@ assert(app.includes('.chat-feed{flex:none;max-height:none;overflow:visible}'));
 assert(boitage.includes('#streets-list,#runs-list,#boitage-find-results{max-height:none;overflow:visible}'));
 console.log('Full-document scroll rules are in place');
 
+
+for(const p of ['public/assets/map.js','public/assets/inventaire.js'])assert(fs.readFileSync(p,'utf8').includes('cooperativeGestures:true'),p+' should not capture page scrolling');
