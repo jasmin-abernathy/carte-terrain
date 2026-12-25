@@ -158,3 +158,8 @@ IndexedDB stores map forms and photo notes (up to 4 MB per local entry), with se
 Les trois vues de carte partagent le même fond : vue générale, points et rues. L’onglet Sondages permet de proposer des dates/heures et de recueillir les disponibilités. Les droits se règlent dans Outils → Paramètres. Les données sont conservées dans la base SQLite privée existante.
 
 The three map views share the same basemap: overview, points and streets. Polls let authorized users propose dates and times and collect availability. Access is managed in Tools → Settings. Data is stored in the existing private SQLite database.
+
+
+### Saisies terrain hors connexion
+
+Activer la saisie hors connexion dans **Outils → Hors connexion** avant de perdre le réseau. Choisir la synchronisation automatique sur toute connexion, uniquement lorsque le Wi-Fi est identifié, ou manuelle. Les formulaires utilisables après réouverture sont disponibles sur la page hors connexion ; utiliser le GPS ou saisir l’adresse et la commune. L’adresse sera recherchée au retour du réseau. Les saisies restent sur l’appareil jusqu’à confirmation de l’enregistrement par l’instance. Rouvrir avec le même compte pour synchroniser ; le navigateur ne peut pas toujours reconnaître le type de réseau, auquel cas le mode Wi-Fi seul ne transmet rien automatiquement. Ne pas effacer les données de l’application avant la synchronisation.

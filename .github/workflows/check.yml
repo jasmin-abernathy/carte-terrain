@@ -30,3 +30,4 @@ jobs:
       - run: node tests/address-picker.js
       - run: node tests/document-scroll.js
       - run: php tests/backup-download.php
+      - run: node tests/offline-policy.js
