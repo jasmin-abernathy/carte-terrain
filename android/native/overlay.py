@@ -26,7 +26,7 @@ data=gradle.read_text()
 assert 'applicationId = "chat.simplex.app"' in data
 data=data.replace('applicationId = "chat.simplex.app"','applicationId = "org.lepotager.carteterrain"')
 data=data.replace('"chat.simplex.app${rootProject.extra["application_id.suffix"]}.provider"','"org.lepotager.carteterrain.provider"').replace('"chat.simplex.app.provider"','"org.lepotager.carteterrain.provider"')
-data=data.replace('    kotlinOptions {','    compileOptions {\n        sourceCompatibility = JavaVersion.VERSION_17\n        targetCompatibility = JavaVersion.VERSION_17\n    }\n    kotlinOptions {\n        jvmTarget = "17"')
+data=data.replace('    kotlinOptions {','    compileOptions {\n        sourceCompatibility = JavaVersion.VERSION_11\n        targetCompatibility = JavaVersion.VERSION_11\n    }\n    kotlinOptions {')
 gradle.write_text(data)
 manifest=android/'src/main/AndroidManifest.xml'
 data=manifest.read_text()

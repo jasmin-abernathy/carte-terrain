@@ -88,13 +88,13 @@ public class MainActivity extends Activity {
         help.setPadding(0,dp(20),0,0); form.addView(help);
     }
     private int addressError(IllegalArgumentException ex) {
-        return switch (String.valueOf(ex.getMessage())) {
-            case "err_required" -> R.string.ct_err_required;
-            case "err_code_length" -> R.string.ct_err_code_length;
-            case "err_code_invalid" -> R.string.ct_err_code_invalid;
-            case "err_address_length" -> R.string.ct_err_address_length;
-            default -> R.string.ct_err_address_invalid;
-        };
+        switch (String.valueOf(ex.getMessage())) {
+            case "err_required": return R.string.ct_err_required;
+            case "err_code_length": return R.string.ct_err_code_length;
+            case "err_code_invalid": return R.string.ct_err_code_invalid;
+            case "err_address_length": return R.string.ct_err_address_length;
+            default: return R.string.ct_err_address_invalid;
+        }
     }
     private void connect(String address) {
         if (!instance.equals(address)) {
