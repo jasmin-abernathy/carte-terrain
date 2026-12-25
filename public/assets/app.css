@@ -289,3 +289,8 @@ body[data-map-view="overview"] #panel-add,body[data-map-view="streets"] #panel-a
 .ct-vote-choice:focus-within{box-shadow:0 0 0 3px #d59d42}
 .ct-polls .ct-item details{margin-top:.7rem;font-size:.85rem}
 @media(min-width:650px){.ct-vote-options{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Optional support, in the normal page flow (never covers the map). */
+.ct-support-footer{flex:none;display:flex;justify-content:center;align-items:center;margin-top:auto;padding:5px 12px max(5px,env(safe-area-inset-bottom));text-align:center;color:#52665e}
+.ct-support-coffee{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:5px 12px;border:1px solid #c6d3cd;border-radius:20px;text-decoration:none;background:#f4f6f1;color:#3b5f51;font-size:.75rem;font-weight:600;line-height:1.35;max-width:100%;overflow-wrap:anywhere}
+.ct-support-coffee:hover{background:#e5eee8;color:#214b3c}.ct-support-coffee:focus-visible{outline:2px solid #206452;outline-offset:3px}
