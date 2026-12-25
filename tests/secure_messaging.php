@@ -1,0 +1,27 @@
+<?php
+declare(strict_types=1);
+require __DIR__.'/../private/workspace.php';
+require __DIR__.'/../private/secure_messaging.php';
+function ensure(bool $condition,string $message): void {if(!$condition)throw new RuntimeException($message);}
+$db=new PDO('sqlite::memory:',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
+$db->exec("CREATE TABLE ct_settings(key TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE ct_notify_tokens(token_hash TEXT); CREATE TABLE messages(id INTEGER PRIMARY KEY,body TEXT NOT NULL); CREATE TABLE ct_thread_messages(id INTEGER PRIMARY KEY,body TEXT NOT NULL,document_id INTEGER,point_lat REAL,point_lng REAL); INSERT INTO messages VALUES(1,'synthetic private message'); INSERT INTO ct_thread_messages VALUES(1,'synthetic thread body',42,49.12,6.17); INSERT INTO ct_notify_tokens VALUES('test');");
+$config=['secret'=>str_repeat('synthetic-key-',4)];
+ct_secure_migrate($db,$config);
+$r=$db->query('SELECT * FROM messages')->fetch();$thread=$db->query('SELECT * FROM ct_thread_messages')->fetch();
+ensure(str_starts_with($r['body'],'CT-ARCHIVE-1:'),'stored format');
+ensure(!str_contains($r['body'],'synthetic private message'),'plaintext still present');
+ensure(ct_secure_payload($r,'messages',$config)['body']==='synthetic private message','general decryption');
+$p=ct_secure_payload($thread,'ct_thread_messages',$config);
+ensure($p['body']==='synthetic thread body'&&$p['document_id']===42&&(float)$p['point_lat']===49.12,'thread metadata');
+ensure($thread['document_id']===null&&$thread['point_lat']===null&&$thread['point_lng']===null,'metadata remains clear');
+ensure((int)$db->query('SELECT count(*) FROM ct_notify_tokens')->fetchColumn()===0,'old tokens revoked');
+ct_secure_migrate($db,$config);ensure($db->query('SELECT body FROM messages')->fetchColumn()===$r['body'],'idempotence');
+try{$db->exec("INSERT INTO messages VALUES(2,'new cleartext')");throw new RuntimeException('clear write accepted');}catch(PDOException $e){}
+try{$db->exec("UPDATE ct_thread_messages SET body='new cleartext' WHERE id=1");throw new RuntimeException('clear update accepted');}catch(PDOException $e){}
+$failed=false;try{ct_secure_open($r['body'],ct_secure_key($config),'messages:2');}catch(RuntimeException $e){$failed=true;}ensure($failed,'record binding missing');
+$group='https://simplex.chat/contact#/?v=2-4&smp='.rawurlencode('smp://example.invalid/test').'&data='.rawurlencode(json_encode(['type'=>'group','groupLinkId'=>'synthetic']));
+ensure(ct_secure_group_link($group)===$group,'valid group link rejected');
+ensure(ct_secure_group_link(str_replace('simplex.chat','evil.invalid',$group))===null,'foreign link accepted');
+ensure(ct_secure_group_link(str_replace('https://','javascript:',$group))===null,'unsafe scheme accepted');
+ensure(ct_secure_group_link('https://simplex.chat/contact#/?smp=smp%3A%2F%2Ftest')===null,'non-group accepted');
+echo "Secure archive and group-link checks passed\n";

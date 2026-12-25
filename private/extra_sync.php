@@ -4,6 +4,7 @@ declare(strict_types=1);
 function cts_workspace(PDO $db,array $me): never {
  if(!ctw_allowed($db,$me,'offline')||post('account')!==$me['login'])cts_json(['error'=>ctw('Synchronisation non autorisée.','Synchronization not allowed.')],403);
  $id=post('request_id');$action=post('original_action');
+ if($action==='ct_message')cts_json(['error'=>ctw('Ancien brouillon : utilise la messagerie sécurisée.','Legacy draft: use secure messaging.')],410);
  if(!preg_match('/^[a-f0-9]{32}$/D',$id))cts_json(['error'=>'Invalid request ID'],422);
  try {
   $db->exec('BEGIN IMMEDIATE');
@@ -24,13 +25,7 @@ function cts_workspace(PDO $db,array $me): never {
     $q=$db->prepare('INSERT INTO ct_documents(title,filename,mime,size,content,author,created) VALUES(?,?,?,?,?,?,?)');
     foreach([ctw_text('title',160),$f['name'],$f['mime'],$f['size'],$f['content'],$me['login'],time()] as $i=>$v)$q->bindValue($i+1,$v,$i===4?PDO::PARAM_LOB:PDO::PARAM_STR);$q->execute();break;
    case 'ct_message':
-    ctw_require($db,$me,'chat');$thread=ctw_id('thread');if(!ctw_thread($db,$me,$thread))throw new RuntimeException(ctw('Discussion indisponible.','Discussion unavailable.'));
-    $body=ctw_text('body',4000,false);$doc=ctw_id('document');$lat=$lng=null;
-    if($doc){ctw_require($db,$me,'docs');$q=$db->prepare('SELECT id FROM ct_documents WHERE id=?');$q->execute([$doc]);if(!$q->fetchColumn())throw new RuntimeException(ctw('Document introuvable.','Document not found.'));}
-    if(post('lat')!==''||post('lng')!=='')[$lat,$lng]=ctw_point(post('lat'),post('lng'));
-    if($body===''&&!$doc&&$lat===null)throw new RuntimeException(ctw('Message vide.','Empty message.'));
-    $q=$db->prepare('INSERT INTO ct_thread_messages(thread_id,author,label,body,document_id,point_lat,point_lng,created) SELECT ?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM ct_thread_messages WHERE author=? AND created>?)<12');$q->execute([$thread,$me['login'],$me['label'],$body,$doc?:null,$lat,$lng,time(),$me['login'],time()-60]);
-    if(!$q->rowCount()){$db->exec('ROLLBACK');cts_json(['error'=>ctw('Attends avant d’envoyer un nouveau message.','Wait before sending another message.')],429);}break;
+    throw new RuntimeException(ctw('Ancien brouillon : utilise la messagerie sécurisée.','Legacy draft: use secure messaging.'));
    default:throw new RuntimeException(ctw('Action non synchronisable.','Action cannot be synchronized.'));
   }
   $db->prepare('INSERT INTO ct_sync_receipts VALUES(?,?,?)')->execute([$me['login'],$id,time()]);

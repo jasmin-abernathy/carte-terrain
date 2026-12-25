@@ -19,7 +19,7 @@
  if(ctx)remember();
  document.addEventListener('submit',ev=>{if(ev.submitter?.value==='logout'||ev.target.querySelector('[name="action"][value="logout"]'))forget();});
  if(!ctx&&!active())return;
- const workspace=new Set(['ct_stock_move','ct_favorite','ct_document','ct_message']);
+ const workspace=new Set(['ct_stock_move','ct_favorite','ct_document']);
  const allowed=new Set(['panel_save','panel_post','panel_post_municipal','street_run','ct_note',...workspace]);
  const open=new Promise((resolve,reject)=>{const r=indexedDB.open('ct-offline-v2',1);r.onupgradeneeded=()=>r.result.createObjectStore('queue',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
  async function tx(mode,fn){const db=await open;return new Promise((resolve,reject)=>{const tr=db.transaction('queue',mode);const r=fn(tr.objectStore('queue'));tr.oncomplete=()=>resolve(r.result);tr.onerror=()=>reject(tr.error);tr.onabort=()=>reject(tr.error);});}
@@ -36,7 +36,7 @@
        const row=document.createElement('div');row.className='ct-sync-row';
        const copy=document.createElement('div');copy.className='ct-sync-row-copy';
        const title=document.createElement('strong');title.textContent=d.title;
-       const info=document.createElement('small');info.textContent=d.error||t('En attente','Pending');copy.append(title,info);
+       const info=document.createElement('small');info.textContent=d.action==='ct_message'?t('Ancien brouillon : non envoyé, à copier dans la messagerie sécurisée.','Legacy draft: not uploaded, copy into secure messaging.'):d.error||t('En attente','Pending');copy.append(title,info);if(d.action==='ct_message'){const box=document.createElement('details'),label=document.createElement('summary'),body=document.createElement('textarea');label.textContent=t('Voir le brouillon','View draft');body.readOnly=true;body.rows=3;body.value=String(new Map(d.entries).get('body')||'');box.append(label,body);copy.append(box);}
        const b=document.createElement('button');b.type='button';b.textContent=t('Retirer','Remove');b.setAttribute('aria-label',t('Retirer : ','Remove: ')+d.title);
        b.onclick=async()=>{if(confirm(t('Supprimer ce brouillon ?','Delete this draft?'))){await remove(d.id);render();}};
        row.append(copy,b);list.append(row);
@@ -62,12 +62,12 @@
    const best=hits[0];if(hits.length>1&&Math.abs(Number(best.properties.score)-Number(hits[1].properties.score))<0.03&&normalize(best.properties.label)!==normalize(hits[1].properties.label))return false;
    const [x,y]=best.geometry.coordinates;draft.entries=draft.entries.filter(([k])=>!['lat','lng'].includes(k));draft.entries.push(['lat',String(y)],['lng',String(x)]);await put(draft);return true;
  }
- async function send(draft){const located=await locateDraft(draft);if(located===null)return null;if(!located){draft.error=t('Adresse non localisée. La saisie est conservée sur cet appareil.','Address not located. Entry remains on this device.');await put(draft);throw Error(draft.error);}const body=new FormData();for(const [k,v] of draft.entries)if(k!=='offline_address')body.append(k,v);body.set('csrf',csrf);body.set('action',draft.action==='ct_note'?'sync_note':workspace.has(draft.action)?'sync_workspace':draft.action);if(workspace.has(draft.action))body.set('original_action',draft.action);body.set('ajax','1');body.set('account',account);body.set('request_id',draft.id);
+ async function send(draft){if(draft.action==='ct_message')return null;const located=await locateDraft(draft);if(located===null)return null;if(!located){draft.error=t('Adresse non localisée. La saisie est conservée sur cet appareil.','Address not located. Entry remains on this device.');await put(draft);throw Error(draft.error);}const body=new FormData();for(const [k,v] of draft.entries)if(k!=='offline_address')body.append(k,v);body.set('csrf',csrf);body.set('action',draft.action==='ct_note'?'sync_note':workspace.has(draft.action)?'sync_workspace':draft.action);if(workspace.has(draft.action))body.set('original_action',draft.action);body.set('ajax','1');body.set('account',account);body.set('request_id',draft.id);
  let response;try{response=await fetch('./',{method:'POST',credentials:'same-origin',cache:'no-store',body});}catch{return null;}
  let data;try{data=await response.json();}catch{return null;}
  if(response.ok&&data.ok){await remove(draft.id);return data;}
  if([400,403,422].includes(response.status)){draft.error=data.error||t('Envoi refusé','Upload refused');await put(draft);throw Error(draft.error);}return null;}
- async function flush(force=false){if(busy||!ctx||!active()||!navigator.onLine||(!force&&!canAuto()))return;busy=true;try{for(const d of await get()){if(!force&&!canAuto())break;if(d.error&&!force)continue;try{if(!await send(d))break;}catch{break;}}}catch{}finally{busy=false;render();}}
+ async function flush(force=false){if(busy||!ctx||!active()||!navigator.onLine||(!force&&!canAuto()))return;busy=true;try{for(const d of await get()){if(!force&&!canAuto())break;if(d.action==='ct_message'||(d.error&&!force))continue;try{if(!await send(d))break;}catch{break;}}}catch{}finally{busy=false;render();}}
  // Migrate old text-only drafts, preserving their request IDs.
  (async()=>{try{const old=JSON.parse(localStorage.getItem(key)||'[]');for(const d of old)if(d.id&&d.fields){await put({id:d.id,key,action:'ct_note',entries:Object.entries(d.fields),title:d.fields.title||'Note',created:Date.now(),error:d.error});}localStorage.removeItem(key);}catch{}render();flush();})();
  window.CTOffline={active,async submit(body){if(!active()||!allowed.has(body.get('action')))return null;

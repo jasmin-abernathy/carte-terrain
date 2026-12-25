@@ -215,12 +215,7 @@ function field_action(PDO $db,?array $me,string $action): string {
 function feature_action(PDO $db,?array $me,string $action): string {
     $map=isset($_POST['map'])?1:0;$admin=isset($_POST['admin'])?1:0;$chat=isset($_POST['chat'])?1:0;
     if(in_array($action,['panel_save','panel_post','panel_post_municipal','panel_delete','street_run','street_run_delete'],true)) return field_action($db,$me,$action);
-    if($action==='send') {
-        if(!$me || !$me['chat']){http_response_code(403);exit(ct_t('Accès interdit.'));}
-        $body=post('body');if($body===''||strlen($body)>4000)return 'Message vide ou trop long.';
-        $q=$db->prepare('INSERT INTO messages(author,label,body,created) SELECT ?,?,?,? WHERE (SELECT count(*) FROM messages WHERE author=? AND created>?)<12');$q->execute([$me['login'],$me['label'],$body,time(),$me['login'],time()-60]);
-        if(!$q->rowCount())return 'Trop de messages. Réessaie dans une minute.';redirect('./?chat=1');
-    }
+    if($action==='send') {http_response_code(410);exit(e(ct_secure_legacy_error()));}
     if($action==='join') {
         if($me)return 'Déconnecte-toi avant d’utiliser une invitation.';
         $token=post('invite_token');$pass=is_string($_POST['password']??null)?$_POST['password']:'';
