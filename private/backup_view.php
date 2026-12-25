@@ -1,35 +1,30 @@
 <?php
-// This guide is shown only in the administrator's Settings tab.
+// This section is shown only in administrator Settings.
 if(empty($me['admin']))return;
 ?>
 <section class="ct-card ct-backup-guide" id="local-backups">
   <h2><?=ctw_label('Sauvegardes locales','Local backups')?></h2>
-  <p><?=ctw_label('Télécharge une copie de la base sur ton ordinateur pour pouvoir récupérer les données de l’instance en cas de panne ou de perte du serveur. La sauvegarde ne se fait pas automatiquement depuis cette page.','Download a copy of the database to your computer so you can recover your instance data if the server fails or is lost. This page does not create backups automatically.')?></p>
-  <div class="ct-backup-info">
-    <strong><?=ctw_label('Ce qui est sauvegardé','What is backed up')?></strong>
-    <p><?=ctw_label('Les données déjà enregistrées sur le serveur : comptes, droits, carte, carnet, stocks, documents, discussions et sondages. Les brouillons non synchronisés sur un téléphone, le cache des cartes et les fichiers de configuration ne sont pas inclus.','Data already saved on the server: accounts, permissions, map, notebook, stock, documents, discussions and polls. Unsynced drafts on a phone, map caches and configuration files are not included.')?></p>
-  </div>
-  <h3><?=ctw_label('1. Créer une sauvegarde sur le serveur','1. Create a backup on the server')?></h3>
-  <p><?=ctw_label('Dans le terminal de ton hébergement (SSH ou terminal du panneau d’administration), place-toi dans le dossier d’installation de l’outil, celui qui contient public/ et private/. Exécute les commandes suivantes :','In your hosting terminal (SSH or hosting control panel), go to the application installation folder, the one containing public/ and private/. Run the following commands:')?></p>
-  <pre><code>umask 077
-mkdir -p "$HOME/sauvegardes"
-chmod 700 "$HOME/sauvegardes"
-php private/backup.php backup "$HOME/sauvegardes/carte-terrain-$(date +%Y%m%d-%H%M%S).sqlite"</code></pre>
-  <p><?=ctw_label('Le script crée un fichier SQLite horodaté dans le dossier sauvegardes de ton compte d’hébergement et vérifie son intégrité. Attends le message de confirmation avant de continuer.','The script creates a timestamped SQLite file in the sauvegardes folder of your hosting account and checks its integrity. Wait for the confirmation message before continuing.')?></p>
-  <h3><?=ctw_label('2. Conserver une copie sur ton ordinateur','2. Keep a copy on your computer')?></h3>
-  <p><?=ctw_label('Avec le gestionnaire de fichiers de l’hébergeur ou une connexion SFTP, ouvre le dossier sauvegardes (dans ton espace personnel, pas dans public/). Télécharge le fichier .sqlite créé à l’étape précédente. Conserve aussi, séparément et de manière sécurisée, une copie de private/config.php : elle contient le secret nécessaire notamment à la double authentification.','Using your hosting file manager or an SFTP connection, open the sauvegardes folder (in your home directory, not in public/). Download the .sqlite file created in the previous step. Also keep a separate, secure copy of private/config.php: it contains the secret required for features such as two-factor authentication.')?></p>
-  <p class="ct-backup-info"><?=ctw_label('Ces fichiers contiennent des données privées. Conserve-les sur un support chiffré, ne les publie pas sur GitHub et ne les place jamais dans un dossier accessible depuis le Web. Fais une sauvegarde avant chaque mise à jour et régulièrement.','These files contain private data. Keep them on encrypted storage, never publish them on GitHub, and never place them in a web-accessible folder. Back up regularly and before each update.')?></p>
-  <details>
-    <summary><?=ctw_label('3. Restaurer une sauvegarde','3. Restore a backup')?></summary>
-    <ol class="ct-backup-steps">
-      <li><?=ctw_label('Remets le fichier .sqlite choisi dans le dossier privé sauvegardes de ton hébergement. Si tu changes de serveur, récupère aussi la configuration d’origine et installe une version compatible de l’outil.','Upload the chosen .sqlite file back to your private sauvegardes folder. If moving to a new server, also recover the original configuration and install a compatible version of the tool.')?></li>
-      <li><?=ctw_label('Mets le site en maintenance, arrête les connexions PHP et sauvegarde la base actuelle. La restauration remplace les données par celles de la date de la sauvegarde.','Put the site into maintenance mode, stop PHP connections and back up the current database. Restoring replaces the current data with data from the backup date.')?></li>
-      <li><?=ctw_label('Depuis le dossier d’installation, exécute la commande ci-dessous en remplaçant NOM_DU_FICHIER.sqlite par le nom exact du fichier à restaurer. Le paramètre --maintenance ne met pas le site en maintenance à lui seul.','From the installation folder, run the command below, replacing NOM_DU_FICHIER.sqlite with the exact backup filename. The --maintenance flag does not put the site into maintenance mode by itself.')?>
-        <pre><code>php private/backup.php restore "$HOME/sauvegardes/NOM_DU_FICHIER.sqlite" --maintenance</code></pre>
-      </li>
-      <li><?=ctw_label('Le script conserve l’ancienne base. Pendant que le site est encore arrêté, révoque les sessions actives (vide le dossier private/sessions si celui-ci est utilisé). Remets ensuite le site en ligne et vérifie les données et la connexion.','The script preserves the previous database. While the site is still offline, revoke active sessions (clear private/sessions if that folder is used). Then bring the site back online and verify the data and sign-in.')?></li>
-    </ol>
-  </details>
-  <p><?=ctw_label('Le stockage hors connexion de l’application est différent : il conserve temporairement des brouillons sur l’appareil, pas une sauvegarde complète.','The app’s offline storage is different: it temporarily keeps drafts on the device, not a complete backup.')?></p>
-  <?php if(ctw_allowed($db,$me,'offline')):?><a class="button" href="./?tools=1&amp;tab=offline"><?=ctw_label('Voir les brouillons hors connexion','View offline drafts')?></a><?php endif;?>
+  <?php if(!ctb_owner($me)):?>
+    <p><?=ctw_label('Seul le compte administrateur initial peut télécharger une sauvegarde complète, car elle contient les données privées de tous les comptes.','Only the original administrator account can download a complete backup because it contains private data from all accounts.')?></p>
+  <?php else:?>
+    <p><?=ctw_label('Garde une copie des données de ton espace directement sur ton téléphone ou ton ordinateur. Aucun accès technique n’est nécessaire pour la télécharger.','Keep a copy of your workspace data directly on your phone or computer. No technical access is needed to download it.')?></p>
+    <?php if(ctb_authorized($me,$_SESSION,time())):?>
+      <div class="ct-backup-info"><strong><?=ctw_label('Téléchargement prêt','Ready to download')?></strong><p><?=ctw_label('Choisis où enregistrer le fichier. Sur un téléphone, utilise l’application Fichiers pour le retrouver.','Choose where to save the file. On a phone, use the Files app to find it.')?></p></div>
+      <a class="button ct-backup-download" href="./?backup_download=1<?=!empty($isAndroidApp)?'&amp;mobile=1':''?>"><?=ctw_label('Télécharger ma sauvegarde','Download my backup')?></a>
+      <p><small><?=ctw_label('Cette autorisation expire après cinq minutes.','This authorization expires after five minutes.')?></small></p>
+    <?php else:?>
+      <p><?=ctw_label('Confirme ton mot de passe pour autoriser le téléchargement.','Confirm your password to authorize the download.')?></p>
+      <?php ctw_form('backup_prepare','settings');ctw_input('password',ctw('Mot de passe','Password'),'','password',true,'autocomplete="current-password" maxlength="256"');ctw_end('Préparer ma sauvegarde','Prepare my backup');?>
+    <?php endif;?>
+    <h3><?=ctw_label('Où retrouver ma sauvegarde ?','Where do I find my backup?')?></h3>
+    <p><?=ctw_label('Le fichier porte la date et l’heure de création et se termine par .sqlite. Retrouve-le dans le dossier Téléchargements ou à l’emplacement que tu as choisi. Sur Android, utilise le navigateur web si le fichier dépasse 16 Mo.','The filename contains the date and time and ends in .sqlite. Find it in Downloads or at the location you selected. On Android, use the web browser if the file exceeds 16 MB.')?></p>
+    <h3><?=ctw_label('Que contient-elle ?','What does it include?')?></h3>
+    <p><?=ctw_label('Les données enregistrées dans ton espace : comptes, droits, observations, documents, stocks, discussions, sondages et informations de la carte. Les brouillons non synchronisés, le fond de carte et la configuration de l’installation ne sont pas inclus.','Data saved in your workspace: accounts, permissions, observations, documents, stock, discussions, polls and map information. Unsynced drafts, base map and installation configuration are not included.')?></p>
+    <div class="ct-backup-info"><strong><?=ctw_label('À garder en lieu sûr','Keep it safe')?></strong><p><?=ctw_label('La sauvegarde contient des informations privées et n’est pas chiffrée. Conserve-la sur un support protégé et ne la partage pas. Pense à en faire une régulièrement.','The backup contains private information and is not encrypted. Keep it on protected storage and do not share it. Make a new backup regularly.')?></p></div>
+    <details><summary><?=ctw_label('Comment utiliser une sauvegarde ?','How do I use a backup?')?></summary>
+      <p><?=ctw_label('Conserve le fichier tel quel. Si tu dois récupérer tes données, transmets-le de manière sécurisée à la personne qui gère ton installation. La restauration remplace les données actuelles et doit être effectuée en maintenance : elle n’est pas disponible depuis cette interface.','Keep the file unchanged. If you need to recover data, securely provide it to the person managing your installation. Restoration replaces current data and must be performed during maintenance; it is not available from this interface.')?></p>
+      <p><?=ctw_label('Pour la personne chargée de l’installation : la procédure technique de restauration figure dans le README. Il faut également conserver séparément la configuration d’origine, notamment pour la double authentification.','For the installation manager: the technical restore procedure is in the README. Keep the original configuration separately, particularly for two-factor authentication.')?></p>
+    </details>
+  <?php endif;?>
+  <?php if(ctw_allowed($db,$me,'offline')):?><p><a href="./?tools=1&amp;tab=offline"><?=ctw_label('Les brouillons hors connexion sont conservés séparément sur cet appareil.','Offline drafts are stored separately on this device.')?></a></p><?php endif;?>
 </section>

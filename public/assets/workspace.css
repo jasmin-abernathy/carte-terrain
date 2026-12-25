@@ -37,3 +37,5 @@
 
 /* Backup instructions: wrap long commands on small screens without hiding the text. */
 .ct-backup-guide h3{margin:20px 0 6px}.ct-backup-guide p,.ct-backup-steps li{line-height:1.55}.ct-backup-guide pre{white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;font-size:.82rem;line-height:1.6;border:1px solid #879c9355;padding:12px;border-radius:9px;background:var(--soft,transparent);color:inherit;margin:10px 0 14px;user-select:text}.ct-backup-info{border-left:3px solid #257660;padding:10px 12px;margin:12px 0;background:var(--soft,transparent);border-radius:0 8px 8px 0}.ct-backup-info p{margin:6px 0 0}.ct-backup-steps{padding-left:22px;margin:10px 0}.ct-backup-steps li+li{margin-top:9px}.ct-backup-guide details{border-top:1px solid #879c9355;padding-top:8px;margin-top:16px}
+
+.ct-backup-download{display:flex;justify-content:center;align-items:center;text-align:center;min-height:48px;box-sizing:border-box;width:100%;background:#205f50;color:#fff!important;border-color:#205f50;font-weight:650}

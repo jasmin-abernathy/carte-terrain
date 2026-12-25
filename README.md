@@ -78,7 +78,7 @@ Ne jamais publier `private/config.php`, `private/auth.sqlite`, les sessions, les
 
 ## 7. Sauvegardes et mises à jour
 
-Dans l’interface, **Outils → Réglages → Sauvegardes locales** propose le guide pas à pas. La commande crée une copie sur le serveur : pour disposer d’une sauvegarde locale, télécharge le fichier SQLite depuis le dossier privé via SFTP ou le gestionnaire de fichiers de l’hébergeur. Conserve aussi une copie distincte et sécurisée de `private/config.php`. Les brouillons hors connexion et le cache cartographique ne font pas partie de cette sauvegarde.
+Dans l’interface, **Outils → Réglages → Sauvegardes locales**, le compte administrateur initial peut confirmer son mot de passe et télécharger directement la sauvegarde SQLite sur son appareil. Le fichier contient des données privées non chiffrées : conserver dans un emplacement protégé. L’APK actuelle accepte les fichiers jusqu’à 16 Mio ; au-delà, utiliser le navigateur. Les commandes ci-dessous restent disponibles pour la maintenance et la restauration. Conserver séparément et de manière sécurisée `private/config.php`. Les brouillons hors connexion et le cache cartographique ne font pas partie de cette sauvegarde.
 
 ```bash
 mkdir -p "$HOME/sauvegardes"
