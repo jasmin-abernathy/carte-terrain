@@ -219,24 +219,10 @@ function ctw_action(PDO $db,array $me,string $action): string {
    case 'ct_document_delete':
     ctw_require($db,$me,'docs');ctw_admin($me);$db->prepare('DELETE FROM ct_documents WHERE id=?')->execute([ctw_id()]);break;
    case 'ct_room':
-    ctw_require($db,$me,'chat');ctw_admin($me);$db->prepare("INSERT INTO ct_threads(name,kind,created) VALUES(?,'room',?)")->execute([ctw_text('name',100),time()]);break;
    case 'ct_dm':
-    ctw_require($db,$me,'chat');$other=ctw_text('other',32);
-    if($other===$me['login'])throw new RuntimeException(ctw('Choisis un autre compte.','Choose another account.'));
-    if($other!=='admin'){$q=$db->prepare('SELECT login FROM users WHERE login=? AND enabled=1 AND chat=1');$q->execute([$other]);if(!$q->fetchColumn())throw new RuntimeException(ctw('Compte indisponible.','Account unavailable.'));}
-    $pair=[$me['login'],$other];sort($pair,SORT_STRING);$db->prepare("INSERT OR IGNORE INTO ct_threads(name,kind,first_login,second_login,created) VALUES('','dm',?,?,?)")->execute([$pair[0],$pair[1],time()]);
-    $q=$db->prepare("SELECT id FROM ct_threads WHERE first_login=? AND second_login=? AND kind='dm'");$q->execute($pair);redirect('./?tools=1&tab=chat&thread='.(int)$q->fetchColumn());
    case 'ct_message':
-    ctw_require($db,$me,'chat');$id=ctw_id('thread');if(!ctw_thread($db,$me,$id))throw new RuntimeException(ctw('Discussion indisponible.','Discussion unavailable.'));
-    $body=ctw_text('body',4000,false);$doc=ctw_id('document');$lat=$lng=null;
-    if($doc){ctw_require($db,$me,'docs');$q=$db->prepare('SELECT id FROM ct_documents WHERE id=?');$q->execute([$doc]);if(!$q->fetchColumn())throw new RuntimeException(ctw('Document introuvable.','Document not found.'));}
-    if(post('lat')!==''||post('lng')!=='')[$lat,$lng]=ctw_point(post('lat'),post('lng'));
-    if($body===''&&!$doc&&$lat===null)throw new RuntimeException(ctw('Message vide.','Empty message.'));
-    $q=$db->prepare('INSERT INTO ct_thread_messages(thread_id,author,label,body,document_id,point_lat,point_lng,created) SELECT ?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM ct_thread_messages WHERE author=? AND created>?)<12');$q->execute([$id,$me['login'],$me['label'],$body,$doc?:null,$lat,$lng,time(),$me['login'],time()-60]);if(!$q->rowCount())throw new RuntimeException(ctw('Attends avant d’envoyer un nouveau message.','Wait before sending another message.'));
-    redirect('./?tools=1&tab=chat&thread='.$id);
    case 'ct_pin':
-    ctw_require($db,$me,'chat');$id=ctw_id('thread');$thread=ctw_thread($db,$me,$id);if(!$thread||($thread['kind']==='room'&&empty($me['admin'])))throw new RuntimeException(ctw('Action non autorisée.','Action not authorized.'));
-    $db->prepare('UPDATE ct_thread_messages SET pinned=1-pinned WHERE id=? AND thread_id=?')->execute([ctw_id(),$id]);redirect('./?tools=1&tab=chat&thread='.$id);
+    throw new RuntimeException(ct_secure_legacy_error());
    default: throw new RuntimeException(ctw('Action inconnue.','Unknown action.'));
   }
   $_SESSION['ct_notice']=ctw('Modification enregistrée.','Changes saved.');

@@ -70,9 +70,17 @@ Le fichier `public/assets/panneaux.geojson` est une FeatureCollection vide. Ajou
 
 La sélection de voies permet de récupérer les tronçons visibles raccordés. Ce n'est pas une garantie d'exhaustivité du tracé d'une rue. Les modules gardent les identifiants internes du projet d'origine pour la compatibilité des données ; les libellés de l'interface sont génériques.
 
-## 6. Messagerie et sécurité
+## Messagerie sécurisée
 
-Le salon interne est réservé aux comptes autorisés. Les messages sont transmis via HTTPS, enregistrés dans SQLite et ne sont **pas chiffrés de bout en bout**. L'hébergeur et le responsable de la base peuvent les lire. Éviter les renseignements personnels ou sensibles. La carte et ses services externes peuvent recevoir les adresses IP ou la zone affichée ; aucun traceur ajouté par l'application.
+Le menu Messages ouvre l’accès à une messagerie externe chiffrée de bout en bout via un client compatible (le client Android de Verger Associations ou le client de bureau). Aucun nouveau message, clé privée ou pièce jointe de conversation n’est envoyé au serveur Carte Terrain.
+
+1. Dans le client de messagerie, créer un **groupe privé** (pas un canal) et activer l’approbation des nouveaux membres.
+2. Dans Carte Terrain, ouvrir **Messages → Configurer l’accès au groupe**, coller le lien de groupe HTTPS et enregistrer. Les comptes autorisés peuvent ensuite ouvrir ce lien ou le copier dans leur client.
+3. Vérifier les identités/codes de sécurité dans le client. Retirer également un membre du groupe dans le client lorsqu’on révoque son compte Carte Terrain. Les notifications, sauvegardes et conversations privées sont gérées par le client.
+
+Les anciens messages sont migrés en lecture seule vers une archive AES-256-GCM chiffrée au repos, à partir du secret de configuration de l’instance. **Ce n’est pas du chiffrement de bout en bout** : le serveur peut toujours déchiffrer cet historique. Conserver le secret de configuration séparément des sauvegardes SQLite ; les anciennes copies, journaux et exports ne sont pas chiffrés rétroactivement. Les archives personnelles contiennent les messages anciens sous forme chiffrée, lisible par l’instance possédant le secret. Les anciens brouillons restent sur l’appareil, sans envoi automatique. Les nouvelles conversations ne figurent pas dans les sauvegardes Carte Terrain.
+
+Le client de messagerie compatible utilise le moteur libre [SimpleX Chat](https://github.com/simplex-chat/simplex-chat), comme le client Android Verger Associations ; aucune implémentation cryptographique de ce protocole n’est réécrite dans Carte Terrain. Le navigateur ou l’APK ouvre le client externe : la messagerie n’est pas directement incorporée à la page web.
 
 Ne jamais publier `private/config.php`, `private/auth.sqlite`, les sessions, les sauvegardes ni les journaux locaux. Configurer les rôles selon les besoins et maintenir PHP à jour.
 
@@ -141,15 +149,15 @@ Use Tools in the navigation to access field notes, bookmarks, areas, tags, suppl
 
 ### Sécurité et synchronisation / Security and sync
 
-La 2FA TOTP est facultative, proposée à la première connexion après mise à jour. Conservez les codes de secours. La clé TOTP est chiffrée avec le secret de configuration : sauvegardez ce dernier séparément de la base. L'onglet Hors connexion permet d'activer une file locale pour les notes sans photo, avec envoi automatique au retour du réseau tant que l'application est ouverte. Les notifications web nécessitent une permission et une page ouverte.
+La 2FA TOTP est facultative, proposée à la première connexion après mise à jour. Conservez les codes de secours. La clé TOTP est chiffrée avec le secret de configuration : sauvegardez ce dernier séparément de la base. L'onglet Hors connexion permet d'activer une file locale pour les notes sans photo, avec envoi automatique au retour du réseau tant que l'application est ouverte. Les notifications des conversations sont gérées par le client de messagerie.
 
-Optional TOTP is offered after sign-in; keep recovery codes. TOTP encryption requires the instance configuration secret, which must be backed up separately. Offline sync queues notes without photos on the current device and retries them while the app is open. Web notifications require permission and an open page.
+Optional TOTP is offered after sign-in; keep recovery codes. TOTP encryption requires the instance configuration secret, which must be backed up separately. Offline sync queues notes without photos on the current device and retries them while the app is open. Conversation notifications are managed by the messaging client.
 
 ### Android 1.2 / Offline
 
-La file IndexedDB conserve les formulaires terrain et les notes avec photos (4 Mo maximum par envoi local). Les écritures sont dédupliquées côté serveur. Les messages, favoris, mouvements de matériel et documents peuvent aussi être mis en file (documents jusqu’à 8 Mo, selon la limite serveur). Les suppressions et réglages administratifs restent en ligne. Android permet de choisir des fichiers et d’enregistrer les téléchargements via le système. Les notifications Android sont facultatives, vérifiées périodiquement (15 minutes minimum, selon Android), sans contenu des messages dans le jeton. L’autorisation expire au bout de 30 jours et est révoquée à la déconnexion.
+La file IndexedDB conserve les formulaires terrain et les notes avec photos (4 Mo maximum par envoi local). Les écritures sont dédupliquées côté serveur. Les favoris, mouvements de matériel et documents peuvent aussi être mis en file (documents jusqu’à 8 Mo, selon la limite serveur). Les suppressions et réglages administratifs restent en ligne. Android permet de choisir des fichiers et d’enregistrer les téléchargements via le système. Les notifications de messagerie sont gérées par le client externe.
 
-IndexedDB stores map forms and photo notes (up to 4 MB per local entry), with server-side duplicate prevention. Messages, favorites, stock movements and documents can also be queued (documents up to 8 MB, subject to server limits). Deletions and administration remain online. Android uses the system file picker and document export. Optional Android notifications use periodic checks (at least 15 minutes, subject to Android scheduling); read-only tokens expire after 30 days or on sign-out.
+IndexedDB stores map forms and photo notes (up to 4 MB per local entry), with server-side duplicate prevention. Favorites, stock movements and documents can also be queued (documents up to 8 MB, subject to server limits). Deletions and administration remain online. Android uses the system file picker and document export. Conversation notifications are handled by the external messaging client.
 
 
 

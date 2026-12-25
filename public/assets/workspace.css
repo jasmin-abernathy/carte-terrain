@@ -89,3 +89,13 @@
 #ct-offline-work .ct-sync-return{width:100%;margin-top:12px;background:var(--sync-surface,#fff);color:var(--sync-accent,#205f50);border-color:#9bb6a9}
 @media(max-width:500px){.ct-sync-actions{grid-template-columns:1fr}.ct-sync-card .ct-sync-toggle{padding:12px}.ct-sync-card .ct-sync-choice{padding:12px}.ct-offline-note .ct-links{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.ct-sync-toggle input,.ct-sync-toggle input::before{transition:none}}
+
+.ct-secure-intro{display:flex;align-items:flex-start;gap:14px}
+.ct-secure-icon{display:grid;place-items:center;flex:none;width:46px;height:46px;border-radius:14px;background:#dcefe5;font-size:1.35rem}
+.ct-secure-intro h2{margin-top:0}
+.ct-secure-launch{display:flex;justify-content:center;align-items:center;gap:8px;min-height:48px;margin:12px 0;background:#215e4e;color:white;border:1px solid #215e4e}
+.ct-secure-launch:hover,.ct-secure-launch:focus-visible{background:#173830;color:white}
+.ct-secure-empty{padding:14px;border:1px solid #d5e0d9;border-radius:12px;background:#edf4ef;color:#173830}
+.ct-secure-chat details{margin-top:14px}
+.ct-secure-chat textarea{width:100%;overflow-wrap:anywhere;word-break:break-all}
+.ct-archive-body{white-space:pre-wrap;overflow-wrap:anywhere}
