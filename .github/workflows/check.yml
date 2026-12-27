@@ -7,6 +7,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: find private public tests -name '*.php' -print0 | xargs -0 -n1 php -l
       - run: php tests/smoke.php
+      - run: php tests/geo-import.php
+      - run: node --check public/assets/geo-import.js
       - run: php tests/secure_messaging.php
       - run: php tests/workspace.php
       - run: php tests/security.php
@@ -33,3 +35,4 @@ jobs:
       - run: php tests/backup-download.php
       - run: node tests/offline-policy.js
       - run: node tests/panel-selection.js
+
