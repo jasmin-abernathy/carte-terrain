@@ -174,3 +174,10 @@ Activer la saisie hors connexion dans **Outils → Hors connexion** avant de per
 ### Adhésion simplifiée (candidate Android 1.3.1)
 
 Une fois le salon créé, tout compte connecté disposant de l’accès Messages ouvre cet onglet : le premier lancement demande seulement un pseudo et, facultativement, une photo. Les conditions des relais restent à confirmer explicitement ; le client utilise ensuite le lien autorisé de l’instance pour rejoindre automatiquement le salon. Les règles d’admission du groupe et les droits des comptes restent applicables. Le moteur peut attendre la disponibilité du téléphone responsable. Le profil local est conservé : aucune seconde inscription, numéro de téléphone ou adresse e-mail n’est nécessaire. La candidate doit être compilée, signée et testée sur deux appareils avant distribution.
+
+
+### Import cartographique générique
+
+Depuis la carte, ouvrir **Calques importés** (administrateurs disposant du droit carte), sélectionner un fichier, prévisualiser les objets orange, choisir les champs du nom et de la description, puis confirmer. Les objets turquoise sont partagés avec les comptes autorisés à consulter la carte et peuvent être masqués. Les imports restent dans un calque indépendant : aucun point, historique ou parcours existant n'est modifié. Les doublons sont les géométries identiques après arrondi à 7 décimales dans ce calque ; les objets hors territoire ou invalides sont ignorés et comptés.
+
+Formats : GeoJSON WGS84 (Point, MultiPoint, LineString, MultiLineString, Polygon, MultiPolygon), KML (placemarks points/lignes/polygones, ExtendedData), KMZ (un KML interne, extension PHP ZIP requise), GPX (waypoints, routes et traces), CSV/TSV UTF-8 (lat/latitude/y et lon/lng/longitude/x, séparateur virgule, point-virgule ou tabulation pour TSV ; autres colonnes disponibles comme métadonnées). KML/GPX exigent l’extension PHP DOM. Aucune récupération de liens externes, pas de géocodage d’adresses. Limites : 2 Mo, 1 000 objets, 30 000 sommets par import, 5 000 objets et 10 Mo stockés au total. L’import se fait en ligne, et les calques sont inclus dans la sauvegarde complète SQLite.

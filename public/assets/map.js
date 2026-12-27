@@ -19,6 +19,7 @@
     if (!window.maplibregl) throw new Error(ctT('Bibliothèque indisponible'));
     const map = new maplibregl.Map({container:'map',style:await mapStyle(),center,zoom:cfg.zoom,maxBounds:bounds,minZoom:cfg.min_zoom,maxZoom:economy?cfg.economy_max_zoom:cfg.max_zoom,fadeDuration:economy?0:300,attributionControl:true,cooperativeGestures:true});
     window.CTWorkspace?.attach(map);
+    window.CTGeoImport?.attach(map);
     map.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
     const routeTools = document.getElementById('route-tools');
     const routeToggle = document.getElementById('route-toggle');
@@ -959,6 +960,7 @@
     document.getElementById('streets-query')?.addEventListener('input', renderStreetsSummary);
   } catch {status.textContent=ctT('Impossible de charger la carte. Vérifie ta connexion puis actualise la page.');}
 })();
+
 
 
 
