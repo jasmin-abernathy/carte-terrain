@@ -27,7 +27,7 @@ $tabs['security']=ctw('Sécurité','Security');
 $tabs['settings']=ctw('Réglages','Settings');
 $tab=ctw_get('tab');if(!isset($tabs[$tab]))$tab=array_key_first($tabs);
 ?><main class="ct-workspace"><h1><?=ctw_label('Espace outils','Tools workspace')?></h1>
-<nav class="ct-tabs" aria-label="<?=ctw_label('Fonctions','Features')?>"><?php foreach($tabs as $k=>$label):?><a href="./?tools=1&amp;tab=<?=e($k)?>" <?=$tab===$k?'aria-current="page"':''?>><?=e($label)?></a><?php endforeach;?></nav>
+<nav class="ct-tabs" aria-label="<?=ctw_label('Fonctions','Features')?>"><?php foreach($tabs as $k=>$label):?><a href="<?=e($k==='chat'&&!$nativeMessaging?CT_APP_PAGE:'./?tools=1&tab='.$k)?>" <?=$tab===$k?'aria-current="page"':''?>><?=e($label)?></a><?php endforeach;?></nav>
 <?php if(isset($_SESSION['ct_notice'])):?><p class="ct-notice" role="status"><?=e($_SESSION['ct_notice'])?></p><?php unset($_SESSION['ct_notice']);endif;?>
 <?php if(isset($_SESSION['ct_error'])):?><p class="error" role="alert"><?=e($_SESSION['ct_error'])?></p><?php unset($_SESSION['ct_error']);endif;?>
 <?php if(!$tab):?><p><?=ctw_label('Aucune fonction disponible.','No features available.')?></p>
@@ -69,7 +69,7 @@ $eligible=array_filter($items,fn($item)=>$item['summary']['eligible']);
 <?php foreach(['points'=>ctw('Interventions par jour','Interventions by day'),'runs'=>ctw('Passages par jour','Visits by day')] as $key=>$name):?><h3><?=e($name)?></h3><div class="ct-table"><table><tbody><?php foreach($r[$key] as $x):?><tr><td><?=ctw_h($x['day'])?></td><td><?=ctw_h($x['count'])?></td></tr><?php endforeach;?></tbody></table></div><?php endforeach;?></section>
 <?php elseif($tab==='docs'):?>
 <section class="ct-card"><h2><?=ctw_label('Bibliothèque de documents','Document library')?></h2><?php if($me['admin']):ctw_form('ct_document','docs',true);ctw_input('title',ctw('Titre','Title'),'','text',true,'maxlength="160"');?><label><?=ctw_label('Document (8 Mo max.)','Document (8 MB max.)')?><input type="file" name="file" required></label><?php ctw_end('Ajouter','Add');endif;foreach($db->query('SELECT id,title,filename,size,created FROM ct_documents ORDER BY id DESC') as $r):?><article class="ct-item"><a href="./?ct_download=doc&amp;id=<?=(int)$r['id']?>"><?=ctw_h($r['title'])?></a><small><?=ctw_h($r['filename'])?> · <?=ceil($r['size']/1024)?> Ko</small><?php if($me['admin'])ctw_delete('ct_document_delete','docs',(int)$r['id']);?></article><?php endforeach;?></section>
-<?php elseif($tab==='chat'):ct_secure_view($db,$me,$config);?>
+<?php elseif($tab==='chat'):ct_secure_view($db,$me);?>
 <?php elseif($tab==='offline'):?>
 <?php if(ctw_record($me)):?>
 <section class="ct-card ct-sync-card" aria-labelledby="ct-sync-title">

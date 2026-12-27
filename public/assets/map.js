@@ -20,6 +20,259 @@
     const map = new maplibregl.Map({container:'map',style:await mapStyle(),center,zoom:cfg.zoom,maxBounds:bounds,minZoom:cfg.min_zoom,maxZoom:economy?cfg.economy_max_zoom:cfg.max_zoom,fadeDuration:economy?0:300,attributionControl:true,cooperativeGestures:true});
     window.CTWorkspace?.attach(map);
     map.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
+    const routeTools = document.getElementById('route-tools');
+    const routeToggle = document.getElementById('route-toggle');
+    const routeActive = () => !routeTools.hidden;
+    const routeControl = name => document.getElementById('route-' + name);
+    const routePoints = new Map();
+    const routeMarkers = [];
+    let routeOrigin = null, locating = false, savingRoute = false;
+    const routeCoordinates = () => [
+      ...(routeOrigin ? [routeOrigin] : []),
+      ...Array.from(routePoints.values())
+    ];
+    let roadRoute = null, routeTimer, routeRequest = null;
+    function drawRoute() {
+      const data = {type:'FeatureCollection', features:roadRoute ? [{
+        type:'Feature', properties:{}, geometry:roadRoute.geometry
+      }] : []};
+      const source = map.getSource('manual-route');
+      if (source) source.setData(data);
+      else if (map.isStyleLoaded()) {
+        map.addSource('manual-route', {type:'geojson', data});
+        map.addLayer({id:'manual-route', type:'line', source:'manual-route',
+          paint:{'line-color':'#803eb4','line-width':5,'line-opacity':0.9}});
+      }
+    }
+    function updateRoute() {
+      drawRoute();
+      routeMarkers.splice(0).forEach(marker => marker.remove());
+      routeCoordinates().forEach((point, index) => {
+        const element = document.createElement('span');
+        element.className = 'route-marker';
+        element.textContent = routeOrigin ? String(index) : String(index + 1);
+        routeMarkers.push(new maplibregl.Marker({element}).setLngLat(point).addTo(map));
+      });
+      const count = routePoints.size;
+      routeControl('count').textContent = count ? count + (count === 1 ? ctT(' point sélectionné') : ctT(' points sélectionnés')) : '';
+      routeControl('undo').disabled = savingRoute || !count;
+      routeControl('clear').disabled = savingRoute || !(count || routeOrigin);
+      routeControl('view').disabled = routeCoordinates().length < 2;
+      routeControl('optimize').hidden = !roadRoute || count < (routeOrigin ? 2 : 3);
+      routeControl('optimize').disabled = Boolean(routeRequest || savingRoute || locating);
+      routeControl('locate').disabled = savingRoute || locating;
+      routeControl('locate').setAttribute('aria-pressed', String(Boolean(routeOrigin)));
+      routeControl('locate').textContent = routeOrigin ? ctT('Repartir du premier point') : ctT('Partir de ma position');
+      routeControl('save').hidden = field.record !== true;
+      routeControl('save').disabled = savingRoute || Boolean(routeRequest && roadRoute) || !count;
+      routeControl('save').textContent = savingRoute ? ctT('Enregistrement…') : ctT('Marquer les points comme traités');
+    }
+    async function fetchRoadRoute(points, signal) {
+      const coordinates = [];
+      let distance = 0;
+      // Share the last stop with the next request to keep every stop in order.
+      const legsPerRequest = 10;
+      for (let offset = 0; offset < points.length - 1; offset += legsPerRequest) {
+        const stops = points.slice(offset, offset + legsPerRequest + 1).map(point => point.join(','));
+        const url = new URL('https://data.geopf.fr/navigation/itineraire');
+        url.search = new URLSearchParams({
+          resource:'bdtopo-osrm', profile:'car', optimization:'fastest', geometryFormat:'geojson',
+          start:stops.shift(), end:stops.pop()
+        });
+        if (stops.length) url.searchParams.set('intermediates', stops.join('|'));
+        const response = await fetch(url, {signal, credentials:'omit', referrerPolicy:'no-referrer'});
+        if (!response.ok) throw new Error(ctT('Itinéraire indisponible'));
+        const leg = await response.json();
+        if (leg.geometry?.type !== 'LineString' || leg.geometry.coordinates.length < 2 ||
+            !Number.isFinite(leg.distance)) throw new Error(ctT('Tracé manquant'));
+        // Keep chunks separate so any discontinuities cannot render as straight shortcuts.
+        coordinates.push(leg.geometry.coordinates);
+        distance += leg.distance;
+      }
+      return {geometry:{type:'MultiLineString', coordinates}, distance};
+    }
+    function routeOptimizationCandidate() {
+      const remaining = Array.from(routePoints.entries());
+      const ordered = routeOrigin ? [] : [remaining.shift()];
+      let previous = routeOrigin || ordered[0][1];
+      const distance = (a,b) => Math.hypot((a[0]-b[0])*Math.cos(a[1]*Math.PI/180),a[1]-b[1]);
+      while (remaining.length) {
+        const index = remaining.reduce((best,entry,i) =>
+          distance(previous,entry[1]) < distance(previous,remaining[best][1]) ? i : best, 0);
+        const [entry] = remaining.splice(index,1);
+        ordered.push(entry);
+        previous = entry[1];
+      }
+      return ordered;
+    }
+    function scheduleRoute() {
+      clearTimeout(routeTimer);
+      routeRequest?.abort();
+      routeRequest = null;
+      roadRoute = null;
+      updateRoute();
+      const points = routeCoordinates();
+      const output = routeControl('geometry');
+      routeControl('retry').hidden = true;
+      if (points.length < 2) {
+        output.textContent = '';
+        return;
+      }
+      output.textContent = ctT('Calcul de l’itinéraire…');
+      routeTimer = setTimeout(() => calculateRoute(points), 350);
+    }
+    async function calculateRoute(points, candidate = null) {
+      const request = new AbortController();
+      routeRequest = request;
+      const timeout = setTimeout(() => request.abort(), 25000);
+      const output = routeControl('geometry');
+      updateRoute();
+      try {
+        const result = await fetchRoadRoute(points, request.signal);
+        if (routeRequest !== request) return;
+        if (!candidate) {
+          roadRoute = result;
+          output.textContent = '';
+        } else if (result.distance < roadRoute.distance - 1) {
+          const saved = new Intl.NumberFormat(document.documentElement.lang,{style:'unit',unit:'meter', maximumFractionDigits:0})
+            .format(roadRoute.distance - result.distance);
+          routePoints.clear();
+          candidate.forEach(([key,point]) => routePoints.set(key,point));
+          roadRoute = result;
+          output.textContent = ctT('Trajet réorganisé. {distance} économisés.').replace('{distance}',saved);
+        } else {
+          output.textContent = ctT('L’ordre proposé ne raccourcit pas le trajet.');
+        }
+      } catch {
+        if (routeRequest !== request) return;
+        output.textContent = candidate
+          ? ctT('Optimisation indisponible. Le trajet actuel est conservé.')
+          : ctT('Itinéraire indisponible. Vérifie ta connexion et l’accès aux points sélectionnés.');
+        routeControl('retry').hidden = Boolean(candidate);
+      } finally {
+        clearTimeout(timeout);
+        if (routeRequest === request) {
+          routeRequest = null;
+          updateRoute();
+        }
+      }
+    }
+    routeControl('retry').addEventListener('click', scheduleRoute);
+    routeControl('optimize').addEventListener('click', () => {
+      if (!roadRoute || routeRequest || savingRoute || locating) return;
+      const candidate = routeOptimizationCandidate();
+      const output = routeControl('geometry');
+      const original = Array.from(routePoints.keys());
+      if (candidate.every(([key],i) => key === original[i])) {
+        output.textContent = ctT('Les points sont déjà dans l’ordre proposé.');
+        return;
+      }
+      output.textContent = ctT('Comparaison des itinéraires…');
+      calculateRoute([...(routeOrigin ? [routeOrigin] : []), ...candidate.map(([,point]) => point)], candidate);
+    });
+    let switchingToRoute = false;
+    function setRouteOpen(open) {
+      routeTools.hidden = !open;
+      routeToggle.setAttribute('aria-expanded', String(open));
+      if (!open) return;
+      closeSheet();
+      placing = false;
+      document.getElementById('panel-add')?.setAttribute('aria-pressed','false');
+      streetSelection?.setActive(false);
+      switchingToRoute = true;
+      for (const id of ['ct-map-add','ct-map-zone']) {
+        const button = document.getElementById(id);
+        if (button?.getAttribute('aria-pressed') === 'true') button.click();
+      }
+      switchingToRoute = false;
+      status.textContent = '';
+    }
+    routeToggle.addEventListener('click', () => setRouteOpen(!routeActive()));
+    map.on('click', event => {
+      if (!routeActive() || savingRoute) return;
+      const layers = ['municipal-panels-points','panels-circle'].filter(id => map.getLayer(id));
+      if (!layers.length) return;
+      const [x,y] = [event.point.x,event.point.y];
+      const hit = map.queryRenderedFeatures([[x-5,y-5],[x+5,y+5]], {layers})[0];
+      if (!hit) return;
+      const prefix = hit.layer.id === 'panels-circle' ? 'point:' : 'municipal:';
+      const key = prefix + hit.properties.id;
+      if (routePoints.has(key)) routePoints.delete(key);
+      else if (routePoints.size < 200) routePoints.set(key, hit.geometry.coordinates.slice(0,2));
+      else {
+        routeControl('message').textContent = ctT('Le trajet peut contenir jusqu’à 200 points.');
+        return;
+      }
+      routeControl('message').textContent = '';
+      scheduleRoute();
+    });
+    routeControl('locate').addEventListener('click', () => {
+      const message = routeControl('message');
+      message.textContent = '';
+      if (routeOrigin) {
+        routeOrigin = null;
+        scheduleRoute();
+        return;
+      }
+      if (!navigator.geolocation) {
+        message.textContent = ctT('Géolocalisation indisponible.');
+        return;
+      }
+      locating = true;
+      updateRoute();
+      navigator.geolocation.getCurrentPosition(({coords}) => {
+        locating = false;
+        const point = [coords.longitude,coords.latitude];
+        if (within(point) && routeActive() && !savingRoute) {
+          routeOrigin = point;
+          map.easeTo({center:point});
+        } else if (!within(point)) message.textContent = ctT('Ta position est en dehors de la carte.');
+        scheduleRoute();
+      }, () => {
+        locating = false;
+        message.textContent = ctT('Position indisponible ou autorisation refusée.');
+        updateRoute();
+      }, {timeout:12000, maximumAge:60000});
+    });
+    routeControl('undo').addEventListener('click', () => {
+      routePoints.delete(Array.from(routePoints.keys()).pop());
+      scheduleRoute();
+    });
+    routeControl('clear').addEventListener('click', () => {
+      routePoints.clear();
+      routeOrigin = null;
+      routeControl('message').textContent = '';
+      scheduleRoute();
+    });
+    routeControl('view').addEventListener('click', () => {
+      const extent = new maplibregl.LngLatBounds();
+      routeCoordinates().forEach(point => extent.extend(point));
+      roadRoute?.geometry.coordinates.forEach(line => line.forEach(point => extent.extend(point)));
+      pauseGpsCentering();
+      map.fitBounds(extent, {padding:40, maxZoom:17});
+    });
+    routeControl('save').addEventListener('click', async () => {
+      const points = Array.from(routePoints.keys());
+      const date = today();
+      if (savingRoute || !points.length || field.record !== true ||
+          !confirm(ctT('Enregistrer les interventions du jour pour les points sélectionnés ({count}) ?').replace('{count}',points.length))) return;
+      savingRoute = true;
+      const message = routeControl('message');
+      message.textContent = '';
+      updateRoute();
+      try {
+        applyField(await fieldPost('panel_post_batch', {'points[]':points, posted_on:date}));
+        message.textContent = ctT('Interventions enregistrées pour la sélection.');
+      } catch (error) {
+        message.textContent = error.message;
+      } finally {
+        savingRoute = false;
+        updateRoute();
+      }
+    });
+    map.on('style.load', drawRoute);
+    map.on('idle', () => {if (routeCoordinates().length && !map.getSource('manual-route')) drawRoute();});
+    map.on('load', () => {routeToggle.hidden = mapView === 'streets';});
     const streetSelection=window.TerrainStreetSelection?.attach(map);
     map.on('load', () => {status.textContent='';});
     map.on('error', () => {if (!map.isStyleLoaded()) status.textContent=ctT('Le fond de carte est momentanément indisponible.');});
@@ -95,7 +348,7 @@
         map.on('mouseenter','municipal-panels-points',()=>{map.getCanvas().style.cursor='pointer';});
         map.on('mouseleave','municipal-panels-points',()=>{map.getCanvas().style.cursor='';});
         map.on('click','municipal-panels-points',ev=>{
-          if(streetSelection?.active||placing)return;
+          if(routeActive()||streetSelection?.active||placing)return;
           if(!ev.features||!ev.features.length)return;
           const f=ev.features[0];const p=f.properties;const c=f.geometry.coordinates;
           openMunicipal({id:p.id,address:p.address,detail:p.detail||'',city:p.city||'',precision:p.precision||'',source:p.source||'',lng:c[0],lat:c[1],posted_on:p.posted_on||'',posted_label:p.posted_label||'',post_note:p.post_note||''});
@@ -136,13 +389,116 @@
     // Secours si l'événement load a déjà eu lieu
     if(map.loaded())updatePanels();
 
-    on('reset',()=>map.easeTo({center,zoom:cfg.zoom}));
+    const followButton = document.getElementById('gps-follow');
+    const resumeButton = document.getElementById('gps-resume');
+    const gpsStatus = document.getElementById('gps-status');
+    let gpsEnabled = false, gpsFollowing = false, gpsWatch = null;
+    let gpsPoint = null, gpsMarker = null;
+
+    function clearGpsWatch() {
+      if (gpsWatch === null) return;
+      navigator.geolocation.clearWatch(gpsWatch);
+      gpsWatch = null;
+    }
+
+    function stopGps(message) {
+      clearGpsWatch();
+      gpsEnabled = gpsFollowing = false;
+      gpsPoint = null;
+      gpsMarker?.remove();
+      gpsMarker = null;
+      followButton.setAttribute('aria-pressed','false');
+      followButton.textContent = ctT('Suivre ma position');
+      resumeButton.hidden = true;
+      gpsStatus.textContent = message;
+    }
+
+    function pauseGpsCentering() {
+      if (!gpsEnabled || !gpsFollowing) return;
+      gpsFollowing = false;
+      resumeButton.hidden = false;
+      gpsStatus.textContent = ctT('Centrage en pause. Le repère GPS reste actualisé.');
+    }
+
+    function resumeGpsCentering() {
+      gpsFollowing = true;
+      resumeButton.hidden = true;
+      if (gpsPoint) map.easeTo({center:gpsPoint});
+      gpsStatus.textContent = gpsPoint ? ctT('Suivi GPS actif.') : ctT('Recherche de ta position…');
+    }
+
+    function startGpsWatch() {
+      if (!gpsEnabled || document.hidden || gpsWatch !== null) return;
+      gpsStatus.textContent = ctT('Recherche de ta position…');
+      const watch = navigator.geolocation.watchPosition(({coords}) => {
+        if (gpsWatch !== watch) return;
+        const point = [coords.longitude,coords.latitude];
+        if (!within(point)) {
+          gpsPoint = null;
+          gpsMarker?.remove();
+          gpsMarker = null;
+          gpsStatus.textContent = ctT('Ta position est en dehors de la carte.');
+          return;
+        }
+        const firstFix = !gpsPoint;
+        gpsPoint = point;
+        if (gpsMarker) gpsMarker.setLngLat(point);
+        else {
+          const dot = document.createElement('span');
+          dot.className = 'gps-position';
+          dot.setAttribute('role','img');
+          dot.setAttribute('aria-label',ctT('Ma position GPS'));
+          gpsMarker = new maplibregl.Marker({element:dot}).setLngLat(point).addTo(map);
+        }
+        if (gpsFollowing) {
+          const zoom = firstFix ? Math.min(Math.max(15,map.getZoom()),map.getMaxZoom()) : map.getZoom();
+          map.easeTo({center:point, zoom, duration:300});
+        }
+        gpsStatus.textContent = gpsFollowing ? ctT('Suivi GPS actif.') : ctT('Centrage en pause. Le repère GPS reste actualisé.');
+      }, error => {
+        if (gpsWatch !== watch) return;
+        if (error.code === 1) {
+          stopGps(ctT('Autorisation de localisation refusée.'));
+          return;
+        }
+        gpsPoint = null;
+        gpsMarker?.remove();
+        gpsMarker = null;
+        gpsStatus.textContent = ctT('Signal GPS indisponible. Recherche en cours…');
+      }, {enableHighAccuracy:true, timeout:15000, maximumAge:0});
+      gpsWatch = watch;
+    }
+
+    followButton.addEventListener('click', () => {
+      if (gpsEnabled) {
+        stopGps(ctT('Suivi GPS arrêté.'));
+        return;
+      }
+      if (!navigator.geolocation?.watchPosition) {
+        gpsStatus.textContent = ctT('Géolocalisation indisponible.');
+        return;
+      }
+      gpsEnabled = gpsFollowing = true;
+      followButton.setAttribute('aria-pressed','true');
+      followButton.textContent = ctT('Arrêter le suivi GPS');
+      startGpsWatch();
+    });
+    resumeButton.addEventListener('click', resumeGpsCentering);
+    map.on('dragstart', pauseGpsCentering);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) clearGpsWatch();
+      else startGpsWatch();
+    });
+    window.addEventListener('pagehide', () => {if (gpsEnabled) stopGps('');});
+    document.getElementById('gps-controls').hidden = false;
+
+    on('reset',()=>{pauseGpsCentering();map.easeTo({center,zoom:cfg.zoom});});
     on('theme',async()=>{theme=theme==='dark'?'positron':'dark';localStorage.setItem('map-theme',theme);try{const nextStyle=await mapStyle();municipalStyleReady=false;map.setStyle(nextStyle);}catch{municipalStyleReady=Boolean(map.isStyleLoaded());status.textContent=ctT('Thème indisponible.');}});
     on('economy',()=>{economy=!economy;localStorage.setItem('map-economy',economy?'1':'0');map.setMaxZoom(economy?cfg.economy_max_zoom:cfg.max_zoom);document.getElementById('economy').setAttribute('aria-pressed',String(economy));});
     document.getElementById('economy')?.setAttribute('aria-pressed',String(economy));
     let marker;
-    function place(p,label){if(!within(p)){status.textContent=ctT('Ce lieu est en dehors de la zone.');return;}marker?.remove();const info=document.createElement('span');info.textContent=label;marker=new maplibregl.Marker({color:'#197969'}).setLngLat(p).setPopup(new maplibregl.Popup().setDOMContent(info)).addTo(map);map.easeTo({center:p,zoom:Math.min(16,map.getMaxZoom())});marker.togglePopup();status.textContent='';}
-    on('locate',()=>{if(!navigator.geolocation){status.textContent=ctT('Géolocalisation indisponible.');return;}navigator.geolocation.getCurrentPosition(p=>place([p.coords.longitude,p.coords.latitude],ctT('Ma position (locale)')),()=>{status.textContent=ctT('Position indisponible ou autorisation refusée.');},{enableHighAccuracy:false,timeout:12000,maximumAge:60000});});
+    function place(p,label){if(!within(p)){status.textContent=ctT('Ce lieu est en dehors de la zone.');return;}pauseGpsCentering();marker?.remove();const info=document.createElement('span');info.textContent=label;marker=new maplibregl.Marker({color:'#197969'}).setLngLat(p).setPopup(new maplibregl.Popup().setDOMContent(info)).addTo(map);map.easeTo({center:p,zoom:Math.min(16,map.getMaxZoom())});marker.togglePopup();status.textContent='';}
+    on('locate',()=>{if(gpsEnabled){resumeGpsCentering();return;}if(!navigator.geolocation){status.textContent=ctT('Géolocalisation indisponible.');return;}navigator.geolocation.getCurrentPosition(p=>place([p.coords.longitude,p.coords.latitude],ctT('Ma position (locale)')),()=>{status.textContent=ctT('Position indisponible ou autorisation refusée.');},{enableHighAccuracy:false,timeout:12000,maximumAge:60000});});
     function displayBorders(){if(!borders||(!municipalStyleReady&&!map.isStyleLoaded())||map.getSource('communes'))return;map.addSource('communes',{type:'geojson',data:borders,attribution:ctT('Découpage administratif · geo.api.gouv.fr')});map.addLayer({id:'communes-fill',type:'fill',source:'communes',paint:{'fill-color':'#159980','fill-opacity':0.055}});map.addLayer({id:'communes-line',type:'line',source:'communes',paint:{'line-color':'#14927f','line-width':2,'line-dasharray':[2,2]}});}
     map.on('style.load',()=>{municipalStyleReady=true;displayBorders();if(panelsData&&panelsEnabled)displayPanels();if(typeof field!=='undefined'&&field){paintField();paintBoitedStreets();}});
     on('boundaries',async()=>{if(!cfg.epci){status.textContent=ctT('Aucun périmètre administratif configuré.');return;}try{if(borders){borders=null;if(map.getLayer('communes-line'))map.removeLayer('communes-line');if(map.getLayer('communes-fill'))map.removeLayer('communes-fill');if(map.getSource('communes'))map.removeSource('communes');document.getElementById('boundaries').setAttribute('aria-pressed','false');return;}const r=await fetch(cfg.communes_url+'?'+new URLSearchParams({codeEpci:cfg.epci,format:'geojson',geometry:'contour',fields:'nom,code'}));if(!r.ok)throw Error();borders=await r.json();displayBorders();document.getElementById('boundaries').setAttribute('aria-pressed','true');}catch{status.textContent=ctT('Limites administratives momentanément indisponibles.');}});
@@ -154,7 +510,7 @@
     function openSheet(node,selection=null){if(!sheet)return;selectPanel(selection?.layer,selection?.id);sheet.replaceChildren(node);sheet.hidden=false;sheet.scrollIntoView({block:'nearest'});}
     function label(text,control){const l=document.createElement('label');l.append(document.createTextNode(text),control);return l;}
     async function fieldPost(action,fields){const body=new URLSearchParams();body.set('csrf',document.getElementById('field-csrf').value);body.set('action',action);body.set('ajax','1');for(const [k,v] of Object.entries(fields)){if(Array.isArray(v))v.forEach(item=>body.append(k,item));else body.set(k,v==null?'':String(v));}if(window.CTOffline?.active()&&['panel_save','panel_post','panel_post_municipal','street_run'].includes(action)){const data=await window.CTOffline.submit(body);return data.field;}const r=await fetch('./',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});let data={};try{data=await r.json();}catch{data={};}if(!r.ok||data.error)throw new Error(data.error||ctT('Enregistrement impossible.'));return data.field;}
-    function paintField(){if(!municipalStyleReady&&!map.isStyleLoaded())return;const panels={type:'FeatureCollection',features:field.panels.filter(p=>!p.municipal_id).map(p=>({type:'Feature',geometry:{type:'Point',coordinates:[p.lng,p.lat]},properties:{id:p.id,status:ageStatus(p.posted_on)}}))};const runs={type:'FeatureCollection',features:field.runs.map(r=>({type:'Feature',geometry:{type:'Point',coordinates:[r.lng,r.lat]},properties:{id:r.id}}))};if(!map.getSource('panels')){map.addSource('panels',{type:'geojson',data:panels});map.addLayer({id:'panels-circle',type:'circle',source:'panels',layout:{'circle-sort-key':selectedPanelValue('panels-circle',1,0)},paint:{'circle-radius':8,'circle-color':['match',['to-number',['get','status']],1,'#7c3aed',2,'#5b21b6','#c4b5fd'],'circle-stroke-width':selectedPanelValue('panels-circle',4,2),'circle-stroke-color':selectedPanelValue('panels-circle',theme==='dark'?'#ffffff':'#172e2a','#ffffff')}});map.addSource('runs',{type:'geojson',data:runs});map.addLayer({id:'runs-circle',type:'circle',source:'runs',paint:{'circle-radius':7,'circle-color':'#c47b16','circle-stroke-width':2,'circle-stroke-color':'#ffffff'}});}else{map.getSource('panels').setData(panels);map.getSource('runs').setData(runs);}if(map.getLayer('panels-circle'))map.setLayoutProperty('panels-circle','visibility',showPanels?'visible':'none');applyPanelStatusFilter();if(map.getLayer('runs-circle'))map.setLayoutProperty('runs-circle','visibility',showRuns&&mapView==='overview'?'visible':'none');if(!fieldBound){fieldBound=true;map.on('click','panels-circle',ev=>{if(streetSelection?.active||placing)return;const p=panelById.get(Number(ev.features?.[0]?.properties?.id));if(p)openPanel(p);});map.on('click','runs-circle',ev=>{if(streetSelection?.active||placing)return;const r=runById.get(Number(ev.features?.[0]?.properties?.id));if(r)openRun(r);});for(const id of ['panels-circle','runs-circle']){map.on('mouseenter',id,()=>{map.getCanvas().style.cursor='pointer';});map.on('mouseleave',id,()=>{map.getCanvas().style.cursor='';});}}}
+    function paintField(){if(!municipalStyleReady&&!map.isStyleLoaded())return;const panels={type:'FeatureCollection',features:field.panels.filter(p=>!p.municipal_id).map(p=>({type:'Feature',geometry:{type:'Point',coordinates:[p.lng,p.lat]},properties:{id:p.id,status:ageStatus(p.posted_on)}}))};const runs={type:'FeatureCollection',features:field.runs.map(r=>({type:'Feature',geometry:{type:'Point',coordinates:[r.lng,r.lat]},properties:{id:r.id}}))};if(!map.getSource('panels')){map.addSource('panels',{type:'geojson',data:panels});map.addLayer({id:'panels-circle',type:'circle',source:'panels',layout:{'circle-sort-key':selectedPanelValue('panels-circle',1,0)},paint:{'circle-radius':8,'circle-color':['match',['to-number',['get','status']],1,'#7c3aed',2,'#5b21b6','#c4b5fd'],'circle-stroke-width':selectedPanelValue('panels-circle',4,2),'circle-stroke-color':selectedPanelValue('panels-circle',theme==='dark'?'#ffffff':'#172e2a','#ffffff')}});map.addSource('runs',{type:'geojson',data:runs});map.addLayer({id:'runs-circle',type:'circle',source:'runs',paint:{'circle-radius':7,'circle-color':'#c47b16','circle-stroke-width':2,'circle-stroke-color':'#ffffff'}});}else{map.getSource('panels').setData(panels);map.getSource('runs').setData(runs);}if(map.getLayer('panels-circle'))map.setLayoutProperty('panels-circle','visibility',showPanels?'visible':'none');applyPanelStatusFilter();if(map.getLayer('runs-circle'))map.setLayoutProperty('runs-circle','visibility',showRuns&&mapView==='overview'?'visible':'none');if(!fieldBound){fieldBound=true;map.on('click','panels-circle',ev=>{if(routeActive()||streetSelection?.active||placing)return;const p=panelById.get(Number(ev.features?.[0]?.properties?.id));if(p)openPanel(p);});map.on('click','runs-circle',ev=>{if(routeActive()||streetSelection?.active||placing)return;const r=runById.get(Number(ev.features?.[0]?.properties?.id));if(r)openRun(r);});for(const id of ['panels-circle','runs-circle']){map.on('mouseenter',id,()=>{map.getCanvas().style.cursor='pointer';});map.on('mouseleave',id,()=>{map.getCanvas().style.cursor='';});}}}
     let boitedMoveBound = false;
     function paintBoitedStreets(){
       if(!municipalStyleReady && !map.isStyleLoaded()) return;
@@ -275,7 +631,7 @@
       }
     }
     let fieldLoaded=false;
-    function applyField(data){const first=field.record===undefined||!fieldLoaded;field=data;fieldLoaded=true;if(first)activateStreetMode();const addBtn=document.getElementById('panel-add');if(addBtn){addBtn.hidden=data.record===false;addBtn.disabled=data.record===false||!mapReadyForPlacement;}if(data.record===false)setPlacing(false);if(panelFilters)panelFilters.hidden=false;if(!field.municipal)field.municipal={};panelById.clear();runById.clear();for(const p of data.panels)panelById.set(p.id,p);for(const r of data.runs)runById.set(r.id,r);paintField();paintBoitedStreets();renderRuns();renderStreetsSummary();if(panelsEnabled)displayPanels();}
+    function applyField(data){const first=field.record===undefined||!fieldLoaded;field=data;fieldLoaded=true;routeControl('save').hidden=data.record!==true;if(first)activateStreetMode();const addBtn=document.getElementById('panel-add');if(addBtn){addBtn.hidden=data.record===false;addBtn.disabled=data.record===false||!mapReadyForPlacement;}if(data.record===false)setPlacing(false);if(panelFilters)panelFilters.hidden=false;if(!field.municipal)field.municipal={};panelById.clear();runById.clear();for(const p of data.panels)panelById.set(p.id,p);for(const r of data.runs)runById.set(r.id,r);paintField();paintBoitedStreets();renderRuns();renderStreetsSummary();if(panelsEnabled)displayPanels();}
 
     function openMunicipal(p){
       const form=document.createElement('form');form.className='sheet-form';
@@ -323,6 +679,9 @@
       if(layers.length&&ev.point&&map.queryRenderedFeatures(ev.point,{layers}).length)return;
       placeStamp=now;openNewPanel(ev.lngLat);
     }
+    for (const id of ['panel-add','street-select','ct-map-add','ct-map-zone']) {
+      document.getElementById(id)?.addEventListener('click', () => {if (!switchingToRoute) setRouteOpen(false);}, true);
+    }
     on('panel-add',()=>{
       if(field.record!==true||!mapReadyForPlacement)return;
       streetSelection?.setActive(false);
@@ -362,6 +721,8 @@
       for(const id of ['ct-map-add','ct-map-zone','ct-map-toggle']){const b=document.getElementById(id);if(b?.getAttribute('aria-pressed')==='true')b.click();}
       streetSelection?.setActive(false);
       mapView=next;document.body.dataset.mapView=next;
+      routeToggle.hidden = next === 'streets';
+      if (routeToggle.hidden) setRouteOpen(false);
       panelsEnabled=showPanels=next!=='streets';showRuns=next!=='points';
       document.querySelectorAll('[data-map-mode]').forEach(a=>{if(a.dataset.mapMode===next)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
       const url=new URL(location.href);url.searchParams.set('view',next);url.searchParams.delete('ct_focus');history.replaceState(null,'',url);

@@ -100,7 +100,7 @@ function field_ok(PDO $db,array $me,string $flash): never {
 function field_action(PDO $db,?array $me,string $action): string {
     if(!$me){http_response_code(403);exit(ct_t('Accès interdit.'));}
     $isAdmin=!empty($me['admin']);
-    if(in_array($action,['panel_save','panel_post','panel_post_municipal','street_run'],true) && empty($me['map'])){http_response_code(403);exit(ct_t('Accès interdit.'));}
+    if(in_array($action,['panel_save','panel_post','panel_post_municipal','panel_post_batch','street_run'],true) && empty($me['map'])){http_response_code(403);exit(ct_t('Accès interdit.'));}
     if($action==='panel_save'){
         $name=post('name');$address=post('address');$note=post('note');$date=post('posted_on');
         $lat=is_numeric($_POST['lat']??null)?(float)$_POST['lat']:999.0;
@@ -161,6 +161,63 @@ function field_action(PDO $db,?array $me,string $action): string {
         field_ok($db,$me,'Intervention enregistré.');
     }
 
+    if($action==='panel_post_batch'){
+        $points=$_POST['points']??null;
+        $date=post('posted_on');
+        if(!is_array($points)||!array_is_list($points)||!$points||count($points)>200||!field_date($date)){
+            return field_fail('Sélection ou date invalide.');
+        }
+        foreach($points as $key){
+            if(!is_string($key)||!preg_match('/\A(?:point:[1-9][0-9]{0,18}|municipal:[A-Za-z0-9._-]{1,64})\z/',$key)){
+                return field_fail('Point de carte invalide.');
+            }
+        }
+        $inventory=[];
+        $geojson=file_get_contents(__DIR__.'/../public/assets/panneaux.geojson');
+        foreach((json_decode($geojson?:'',true)['features']??[]) as $feature){
+            $inventory[$feature['properties']['id']]=$feature;
+        }
+        cts_field_begin($db,$me);
+        try{
+            $manual=$db->prepare("SELECT id FROM panels WHERE id=? AND (municipal_id IS NULL OR municipal_id='')");
+            $municipal=$db->prepare('SELECT id FROM panels WHERE municipal_id=?');
+            $create=$db->prepare('INSERT INTO panels(name,address,lat,lng,created_by,created,municipal_id) VALUES(?,?,?,?,?,?,?)');
+            $save=$db->prepare("INSERT INTO panel_postings(panel_id,user_login,posted_on,note,created)
+                SELECT ?,?,?,'',? WHERE NOT EXISTS (
+                    SELECT 1 FROM panel_postings WHERE panel_id=? AND user_login=? AND posted_on=? AND note=''
+                )");
+            $now=time();
+            foreach(array_unique($points) as $key){
+                [$kind,$ref]=explode(':',$key,2);
+                if($kind==='point'){
+                    $manual->execute([$ref]);
+                    $id=$manual->fetchColumn();
+                    if(!$id) throw new DomainException('Un point a été supprimé. Recharge la carte.');
+                }else{
+                    $feature=$inventory[$ref]??null;
+                    if(!$feature) throw new DomainException('Un point de l’inventaire est introuvable. Recharge la carte.');
+                    $municipal->execute([$ref]);
+                    $id=$municipal->fetchColumn();
+                    if(!$id){
+                        [$lng,$lat]=$feature['geometry']['coordinates'];
+                        $place=$feature['properties'];
+                        $name=implode(' · ',array_filter([$place['address']?:'Panneau',$place['city']??'']));
+                        $address=implode(' — ',array_filter([$place['address'],$place['detail']??'']));
+                        $create->execute([$name,$address,$lat,$lng,$me['login'],$now,$ref]);
+                        $id=$db->lastInsertId();
+                    }
+                }
+                $save->execute([$id,$me['login'],$date,$now,$id,$me['login'],$date]);
+                if($save->rowCount()) audit($db,$me['login'],'Intervention enregistrée via le trajet',$key);
+            }
+            $db->exec('COMMIT');
+        }catch(Throwable $ex){
+            $db->exec('ROLLBACK');
+            return field_fail($ex instanceof DomainException?$ex->getMessage():'Aucune intervention du trajet n’a été enregistrée.');
+        }
+        field_ok($db,$me,'Interventions du trajet enregistrées.');
+    }
+
     if($action==='panel_delete'){
         $id=(int)post('id');
         $q=$db->prepare('SELECT created_by,name FROM panels WHERE id=?');$q->execute([$id]);$row=$q->fetch();
@@ -214,7 +271,7 @@ function field_action(PDO $db,?array $me,string $action): string {
 }
 function feature_action(PDO $db,?array $me,string $action): string {
     $map=isset($_POST['map'])?1:0;$admin=isset($_POST['admin'])?1:0;$chat=isset($_POST['chat'])?1:0;
-    if(in_array($action,['panel_save','panel_post','panel_post_municipal','panel_delete','street_run','street_run_delete'],true)) return field_action($db,$me,$action);
+    if(in_array($action,['panel_save','panel_post','panel_post_municipal','panel_post_batch','panel_delete','street_run','street_run_delete'],true)) return field_action($db,$me,$action);
     if($action==='send') {http_response_code(410);exit(e(ct_secure_legacy_error()));}
     if($action==='join') {
         if($me)return 'Déconnecte-toi avant d’utiliser une invitation.';

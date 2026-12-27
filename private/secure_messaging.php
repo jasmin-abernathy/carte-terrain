@@ -77,6 +77,8 @@ function ct_secure_group_link(string $url): ?string {
  if(!is_array($data)||(isset($data['type'])&&$data['type']!=='group')||!is_string($data['groupLinkId']??null)||!preg_match('/^[A-Za-z0-9_=-]{8,256}$/D',$data['groupLinkId']))return null;
  return $url;
 }
+const CT_APP_PAGE = 'https://app.lepotager.org/projets/carte-terrain/';
+
 function ct_secure_native_app(string $agent): bool {
  if(!preg_match('/(?:^|\s)CarteTerrainAndroid\/(\d+)\.(\d+)\.(\d+)(?:\s|$)/',$agent,$m))return false;
  return ((int)$m[1])*1000000+((int)$m[2])*1000+(int)$m[3]>=1003000;

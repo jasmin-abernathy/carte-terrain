@@ -11,8 +11,12 @@ const androidDialog=document.getElementById('android-dialog'),androidCode=docume
 for(const button of document.querySelectorAll('[data-android-connect]'))button.addEventListener('click',()=>{
   const url=new URL('./',window.location.href);url.search='';url.hash='';
   if(url.protocol!=='https:'){androidCode.value='';androidStatus.textContent=ctT('HTTPS est nécessaire pour connecter l’application.');}
-  else{const bytes=new TextEncoder().encode(url.href);androidCode.value='CT1.'+btoa(String.fromCharCode(...bytes)).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');androidStatus.textContent='';}
+  else{const bytes=new TextEncoder().encode(url.href);androidCode.value='CT1.'+btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');androidStatus.textContent='';}
   document.getElementById('android-copy').disabled=!androidCode.value;
   if(!androidDialog.open)androidDialog.showModal();
 });
 document.getElementById('android-copy')?.addEventListener('click',async()=>{if(!androidCode.value)return;try{await navigator.clipboard.writeText(androidCode.value);androidStatus.textContent=ctT('Code copié.');}catch{androidCode.focus();androidCode.select();androidStatus.textContent=ctT('Sélectionne et copie le code.');}});
+
+document.getElementById('map-help-open')?.addEventListener('click', () => {
+  document.getElementById('map-help').showModal();
+});
