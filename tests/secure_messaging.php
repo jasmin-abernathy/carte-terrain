@@ -36,4 +36,20 @@ ensure(is_string($view)&&!str_contains($view,'simplex.chat')&&!str_contains($vie
 ensure(str_contains($view,"Créer l’espace messagerie"),'creation button missing');
 ensure(ct_secure_reservation_owner($owner.':100',100)==='','reservation must expire at deadline');
 ensure(str_contains($view,'Rejoindre / ouvrir la messagerie'),'join button missing');
+// Browser messaging stays in the web interface and opens the existing pairing dialog.
+require __DIR__.'/../private/secure_messaging_view.php';
+function e(string $s): string {return htmlspecialchars($s,ENT_QUOTES,'UTF-8');}
+$_SERVER['HTTP_USER_AGENT']='Mozilla/5.0 (Android)';
+$_SESSION=[];
+ob_start();ct_secure_view($db,['admin'=>1]);$html=ob_get_clean();
+ensure(str_contains($html,'disponible uniquement'),'web-only explanation missing');
+ensure(str_contains($html,'data-android-connect')&&str_contains($html,'aria-controls="android-dialog"'),'shared pairing button missing');
+ensure(!str_contains($html,CT_APP_PAGE)&&!str_contains($html,'ct_native_chat='),'browser must not leave the messaging page');
+$_SERVER['HTTP_USER_AGENT']='CarteTerrainAndroid/1.3.0';
+ob_start();ct_secure_view($db,['admin'=>1]);$html=ob_get_clean();
+ensure(str_contains($html,'ct_native_chat=create')&&!str_contains($html,'data-android-connect'),'native create button changed');
+$index=file_get_contents(__DIR__.'/../public/index.php');
+ensure(str_contains($index,'id="android-dialog"')&&str_contains($index,"\$isAndroidApp&&!\$nativeMessaging?CT_APP_PAGE:'./?chat=1'"),'browser navigation or shared dialog missing');
+$app=file_get_contents(__DIR__.'/../public/assets/app.js');
+ensure(str_contains($app,"querySelectorAll('[data-android-connect]')")&&str_contains($app,'androidDialog.showModal()'),'shared dialog handler missing');
 echo "Secure archive and group-link checks passed\n";

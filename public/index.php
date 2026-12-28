@@ -124,10 +124,10 @@ if(isset($_GET['message_feed'])){if(!$me||!ctw_allowed($db,$me,'chat')){http_res
 if(isset($_GET['geo_imported'])){if(!$me||empty($me['map']))ctgi_response(['error'=>'Forbidden'],403);ctgi_response(ctgi_collection($db));}
 if(isset($_GET['field'])){if(!$me||!$me['map']){http_response_code(403);exit;}header('Content-Type: application/json; charset=utf-8');echo json_encode(field_data($db,$me),JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);exit;}
 $nativeMessaging=ct_secure_native_app($_SERVER['HTTP_USER_AGENT']??'');
-if(!$nativeMessaging&&($me&&ctw_allowed($db,$me,'chat'))&&(isset($_GET['chat'])||isset($_GET['ct_native_chat']))){
+if($isAndroidApp&&!$nativeMessaging&&($me&&ctw_allowed($db,$me,'chat'))&&(isset($_GET['chat'])||isset($_GET['ct_native_chat']))){
     redirect(CT_APP_PAGE);
 }
-if($nativeMessaging&&$me&&ctw_allowed($db,$me,'chat')&&isset($_GET['ct_native_chat'])){
+if($me&&ctw_allowed($db,$me,'chat')&&isset($_GET['ct_native_chat'])){
     // The WebView handles a tap on the launch link. A direct load returns to Messages.
     redirect('./?chat=1');
 }
@@ -161,7 +161,7 @@ if ($showMap && isset($_GET['inventaire'])) { require dirname(__DIR__).'/private
     <div class="site-menu-account" role="group" aria-label="<?=e(ctw('Applications et compte','Apps and account'))?>">
       <?=ct_language_links()?>
       <?php if(!$isAndroidApp): ?><button type="button" data-android-connect><?=e(ct_t('Appli'))?></button><?php endif; ?>
-      <?php if(ctw_allowed($db,$me,'chat')): ?><a href="<?=e($nativeMessaging?'./?chat=1':CT_APP_PAGE)?>" <?=$chatPage?'aria-current="page"':''?>><?=e(ct_t('Messages'))?></a><?php endif; ?>
+      <?php if(ctw_allowed($db,$me,'chat')): ?><a href="<?=e($isAndroidApp&&!$nativeMessaging?CT_APP_PAGE:'./?chat=1')?>" <?=$chatPage?'aria-current="page"':''?>><?=e(ct_t('Messages'))?></a><?php endif; ?>
       <?php if($hasTools): ?><a href="./?tools=1" <?=$toolsPage?'aria-current="page"':''?>><?=e(ctw('Outils','Tools'))?></a><?php endif; ?>
       <?php if($me['admin']): ?><a href="./?admin=1" <?=$adminPage?'aria-current="page"':''?>>Admin</a><?php endif; ?>
       <form method="post">

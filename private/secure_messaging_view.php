@@ -9,8 +9,12 @@ function ct_secure_view(PDO $db,array $me): void {
  <div class="ct-secure-intro"><span class="ct-secure-icon" aria-hidden="true">🔒</span><div><h2 id="secure-chat-heading"><?=e(ctw('Messagerie sécurisée','Secure messaging'))?></h2><p><?=e(ctw('Les échanges sont chiffrés de bout en bout. Le serveur Carte Terrain ne reçoit ni les messages ni les clés privées.','Conversations are end-to-end encrypted. The Carte Terrain server receives neither messages nor private keys.'))?></p></div></div>
  <?php foreach(['secure_notice'=>'status','secure_error'=>'alert'] as $key=>$role):if(isset($_SESSION[$key])):?><p role="<?=e($role)?>"><?=e((string)$_SESSION[$key])?></p><?php unset($_SESSION[$key]);endif;endforeach;?>
  <?php if(!$native):?>
- <p class="ct-secure-empty"><?=e(ctw('La messagerie est disponible dans l’application Android.','Messaging is available in the Android app.'))?></p>
+ <p class="ct-secure-empty"><?=e(ctw('La messagerie est disponible uniquement dans l’application Android Carte Terrain.','Messaging is only available in the Carte Terrain Android app.'))?></p>
+ <?php if(strpos($_SERVER['HTTP_USER_AGENT']??'','CarteTerrainAndroid/')===false):?>
+ <button type="button" class="button ct-secure-launch" data-android-connect aria-haspopup="dialog" aria-controls="android-dialog"><?=e(ctw('Installer ou connecter l’application','Install or connect the app'))?></button>
+ <?php else:?>
  <a class="button ct-secure-launch" href="<?=e(CT_APP_PAGE)?>"><?=e(ctw('Voir la page de l’application','View the app page'))?></a>
+ <?php endif;?>
  <?php elseif($link):?>
  <a class="button ct-secure-launch" href="./?ct_native_chat=1"><?=e(ctw('Rejoindre / ouvrir la messagerie','Join / open messaging'))?></a>
  <?php elseif(!empty($me['admin'])):?>

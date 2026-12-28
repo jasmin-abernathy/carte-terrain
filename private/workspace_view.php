@@ -27,7 +27,7 @@ $tabs['security']=ctw('Sécurité','Security');
 $tabs['settings']=ctw('Réglages','Settings');
 $tab=ctw_get('tab');if(!isset($tabs[$tab]))$tab=array_key_first($tabs);
 ?><main class="ct-workspace"><h1><?=ctw_label('Espace outils','Tools workspace')?></h1>
-<nav class="ct-tabs" aria-label="<?=ctw_label('Fonctions','Features')?>"><?php foreach($tabs as $k=>$label):?><a href="<?=e($k==='chat'&&!$nativeMessaging?CT_APP_PAGE:'./?tools=1&tab='.$k)?>" <?=$tab===$k?'aria-current="page"':''?>><?=e($label)?></a><?php endforeach;?></nav>
+<nav class="ct-tabs" aria-label="<?=ctw_label('Fonctions','Features')?>"><?php foreach($tabs as $k=>$label):?><a href="<?=e($k==='chat'&&$isAndroidApp&&!$nativeMessaging?CT_APP_PAGE:'./?tools=1&tab='.$k)?>" <?=$tab===$k?'aria-current="page"':''?>><?=e($label)?></a><?php endforeach;?></nav>
 <?php if(isset($_SESSION['ct_notice'])):?><p class="ct-notice" role="status"><?=e($_SESSION['ct_notice'])?></p><?php unset($_SESSION['ct_notice']);endif;?>
 <?php if(isset($_SESSION['ct_error'])):?><p class="error" role="alert"><?=e($_SESSION['ct_error'])?></p><?php unset($_SESSION['ct_error']);endif;?>
 <?php if(!$tab):?><p><?=ctw_label('Aucune fonction disponible.','No features available.')?></p>
