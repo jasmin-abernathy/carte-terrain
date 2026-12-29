@@ -42,8 +42,8 @@ function ctb_personal_snapshot(PDO $db, array $me): string {
         // No users table, password hashes, recovery codes, tokens or access lists.
         $queries=[];
         if(!empty($me['map'])){
-            $queries['panels']='SELECT id,name,address,lat,lng,municipal_id,created FROM main.panels WHERE created_by=:login';
-            $queries['panel_postings']='SELECT x.id,x.panel_id,p.name,p.address,p.lat,p.lng,p.municipal_id,x.posted_on,x.note,x.created FROM main.panel_postings x LEFT JOIN main.panels p ON p.id=x.panel_id WHERE x.user_login=:login';
+            $queries['panels']='SELECT id,name,address,import_description,lat,lng,municipal_id,created FROM main.panels WHERE created_by=:login';
+            $queries['panel_postings']='SELECT x.id,x.panel_id,p.name,p.address,p.import_description,p.lat,p.lng,p.municipal_id,x.posted_on,x.note,x.created FROM main.panel_postings x LEFT JOIN main.panels p ON p.id=x.panel_id WHERE x.user_login=:login';
             $queries['street_runs']='SELECT id,street,commune,lat,lng,run_on,note,created FROM main.street_runs WHERE user_login=:login';
             $queries['street_misses']='SELECT m.id,m.run_id,m.address FROM main.street_misses m JOIN main.street_runs r ON r.id=m.run_id WHERE r.user_login=:login';
         }

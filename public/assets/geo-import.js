@@ -1,6 +1,6 @@
 'use strict';
 window.CTGeoImport = {
-  attach(map) {
+  attach(map, refreshPoints) {
     const box = document.getElementById('geo-import-tools');
     if (!box) return;
     const en = document.documentElement.lang === 'en';
@@ -93,8 +93,8 @@ window.CTGeoImport = {
       try{
         const result=await request('./',{method:'POST',body:data});
         clear();file.value='';toggle.checked=true;
-        status.textContent=tr('Objets ajoutés : ','Features added: ')+result.added+' · '+tr('doublons ignorés : ','duplicates skipped: ')+result.duplicates;
-        try{await refresh();}catch{status.textContent+=' · '+tr('Recharge la page pour voir le calque.','Reload to see the layer.');}
+        status.textContent=tr('Points ajoutés : ','Points added: ')+(result.points??0)+' · '+tr('lignes/zones : ','lines/areas: ')+(result.layers??0)+' · '+tr('doublons ignorés : ','duplicates skipped: ')+result.duplicates;
+        try{await Promise.all([refresh(),refreshPoints?.()]);}catch{status.textContent+=' · '+tr('Recharge la page pour voir les ajouts.','Reload to see the additions.');}
       }catch(error){status.textContent=error.message;}
       finally{busy(false);}
     });

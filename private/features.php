@@ -19,6 +19,7 @@ function migrate_features(PDO $db): void {
         CREATE INDEX IF NOT EXISTS street_misses_run ON street_misses(run_id);');
         $pcols=array_column($db->query('PRAGMA table_info(panels)')->fetchAll(),'name');
         if($pcols && !in_array('municipal_id',$pcols,true)) $db->exec('ALTER TABLE panels ADD COLUMN municipal_id TEXT');
+        if(!in_array('import_description',$pcols,true)) $db->exec("ALTER TABLE panels ADD COLUMN import_description TEXT NOT NULL DEFAULT ''");
         $db->exec("CREATE UNIQUE INDEX IF NOT EXISTS panels_municipal ON panels(municipal_id) WHERE municipal_id IS NOT NULL AND municipal_id != ''");
         $db->exec('COMMIT');
     } catch(Throwable $ex){$db->exec('ROLLBACK');throw $ex;}
@@ -50,13 +51,13 @@ function field_point(float $lat,float $lng): bool {
 }
 function field_data(PDO $db,array $me): array {
     $panels=[];$municipal=[];
-    $sql='SELECT p.id,p.name,p.address,p.lat,p.lng,p.created_by,p.municipal_id,x.posted_on,x.note AS post_note,x.user_login AS posted_by,COALESCE(u.label,x.user_login) AS posted_label
+    $sql='SELECT p.id,p.name,p.address,p.import_description,p.lat,p.lng,p.created_by,p.municipal_id,x.posted_on,x.note AS post_note,x.user_login AS posted_by,COALESCE(u.label,x.user_login) AS posted_label
         FROM panels p
         LEFT JOIN panel_postings x ON x.id=(SELECT id FROM panel_postings WHERE panel_id=p.id ORDER BY posted_on DESC,id DESC LIMIT 1)
         LEFT JOIN users u ON u.login=x.user_login
         ORDER BY p.name,p.id';
     foreach($db->query($sql) as $p){
-        $row=['id'=>(int)$p['id'],'name'=>$p['name'],'address'=>$p['address'],'lat'=>(float)$p['lat'],'lng'=>(float)$p['lng'],'created_by'=>$p['created_by'],'municipal_id'=>$p['municipal_id']?:null,'mine'=>$p['created_by']===$me['login'],'posted_on'=>$p['posted_on'],'post_note'=>$p['post_note']??'','posted_by'=>$p['posted_by'],'posted_label'=>$p['posted_label']];
+        $row=['id'=>(int)$p['id'],'name'=>$p['name'],'address'=>$p['address'],'import_description'=>$p['import_description'],'lat'=>(float)$p['lat'],'lng'=>(float)$p['lng'],'created_by'=>$p['created_by'],'municipal_id'=>$p['municipal_id']?:null,'mine'=>$p['created_by']===$me['login'],'posted_on'=>$p['posted_on'],'post_note'=>$p['post_note']??'','posted_by'=>$p['posted_by'],'posted_label'=>$p['posted_label']];
         if(!empty($p['municipal_id'])) $municipal[$p['municipal_id']]=$row;
         $panels[]=$row;
     }

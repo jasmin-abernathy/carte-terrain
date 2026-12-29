@@ -24,9 +24,26 @@ if(class_exists('ZipArchive')){
  try{$z=new ZipArchive();ok($z->open($path,ZipArchive::OVERWRITE)===true);$z->addFromString('doc.kml',$kml);$z->close();ok(count(ctgi_read($path,'kmz'))===2);}finally{unlink($path);}
 }
 $db=new PDO('sqlite::memory:',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+$db->exec("CREATE TABLE panels(id INTEGER PRIMARY KEY,name TEXT NOT NULL,address TEXT NOT NULL DEFAULT '',lat REAL NOT NULL,lng REAL NOT NULL,created_by TEXT NOT NULL,created INTEGER NOT NULL,import_description TEXT NOT NULL DEFAULT '')");
+$db->exec('CREATE TABLE panel_postings(id INTEGER PRIMARY KEY,panel_id INTEGER NOT NULL,posted_on TEXT NOT NULL)');
+$db->exec('CREATE TABLE ct_geo_imports(fingerprint TEXT PRIMARY KEY,geometry TEXT NOT NULL,properties TEXT NOT NULL,title TEXT NOT NULL,description TEXT NOT NULL,author TEXT NOT NULL,created INTEGER NOT NULL)');
+$legacy=ctgi_feature(['type'=>'MultiPoint','coordinates'=>[[6.2,49.2],[6.3,49.3]]],['adresse'=>'Rue A','commune'=>'Metz']);
+$old=$db->prepare('INSERT INTO ct_geo_imports VALUES(?,?,?,?,?,?,?)');
+$old->execute([ctgi_fingerprint($legacy['geometry']),ctgi_encode($legacy['geometry']),ctgi_encode($legacy['properties']),'Ancien import','Description conservée','alice',123]);
 ctgi_migrate($db);ctgi_migrate($db);
-ok(ctgi_save($db,$data,'name','description','admin')['added']===2);
+ok((int)$db->query('SELECT COUNT(*) FROM panels')->fetchColumn()===2);
+$migrated=$db->query('SELECT * FROM panels ORDER BY id')->fetch(PDO::FETCH_ASSOC);
+ok($migrated['name']==='Ancien import (1/2)'&&$migrated['address']==='Rue A, Metz'&&$migrated['import_description']==='Description conservée'&&$migrated['created_by']==='alice'&&(int)$migrated['created']===123);
+$result=ctgi_save($db,$data,'name','description','admin');
+ok($result['added']===2&&$result['points']===1&&$result['layers']===1);
 ok(ctgi_save($db,$data,'name','description','admin')['added']===0);
 $collection=ctgi_collection($db);
-ok(count($collection['features'])===2&&$collection['features'][0]['properties']['description']==='<b>texte</b>');
-echo "GeoJSON, CSV, TSV, KML, GPX, SQLite, duplicates and XML security: OK\n";
+ok(count($collection['features'])===1&&$collection['features'][0]['geometry']['type']==='Polygon');
+$row=$db->query("SELECT * FROM panels WHERE name='Parc'")->fetch(PDO::FETCH_ASSOC);
+ok($row['import_description']==='<b>texte</b>'&&$row['created_by']==='admin'&&(float)$row['lat']===49.1&&(float)$row['lng']===6.1);
+$log=$db->prepare('INSERT INTO panel_postings(panel_id,posted_on) VALUES(?,?)');$log->execute([$row['id'],'2026-12-29']);
+ok($db->query("SELECT p.name FROM panels p JOIN panel_postings x ON x.panel_id=p.id")->fetchColumn()==='Parc');
+$db->exec("DELETE FROM panels WHERE name='Parc'");
+ctgi_migrate($db);
+ok((int)$db->query('SELECT COUNT(*) FROM panels')->fetchColumn()===2&&count(ctgi_collection($db)['features'])===1);
+echo "GeoJSON, CSV, TSV, KML, GPX, native points, legacy migration, SQLite, duplicates and XML security: OK\n";

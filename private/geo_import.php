@@ -6,7 +6,45 @@ const CTGI_FEATURES = 1000;
 const CTGI_VERTICES = 30000;
 
 function ctgi_migrate(PDO $db): void {
-    $db->exec('CREATE TABLE IF NOT EXISTS ct_geo_imports (fingerprint TEXT PRIMARY KEY, geometry TEXT NOT NULL, properties TEXT NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL, author TEXT NOT NULL, created INTEGER NOT NULL)');
+    // The feature schema is initialized before imports. Promote legacy points once,
+    // atomically; retain their source record for deduplication and full backups.
+    $db->exec('BEGIN IMMEDIATE');
+    try {
+        $db->exec('CREATE TABLE IF NOT EXISTS ct_geo_imports (fingerprint TEXT PRIMARY KEY, geometry TEXT NOT NULL, properties TEXT NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL, author TEXT NOT NULL, created INTEGER NOT NULL, promoted INTEGER NOT NULL DEFAULT 0)');
+        $cols=array_column($db->query('PRAGMA table_info(ct_geo_imports)')->fetchAll(),'name');
+        if(!in_array('promoted',$cols,true)){
+            $db->exec('ALTER TABLE ct_geo_imports ADD COLUMN promoted INTEGER NOT NULL DEFAULT 0');
+            $mark=$db->prepare('UPDATE ct_geo_imports SET promoted=1 WHERE fingerprint=?');
+            foreach($db->query('SELECT * FROM ct_geo_imports')->fetchAll(PDO::FETCH_ASSOC) as $row){
+                $g=json_decode($row['geometry'],true,64,JSON_THROW_ON_ERROR);
+                if(!ctgi_is_points($g))continue;
+                $p=json_decode($row['properties'],true,64,JSON_THROW_ON_ERROR);
+                ctgi_promote_points($db,$g,$p,$row['title'],$row['description'],$row['author'],(int)$row['created']);
+                $mark->execute([$row['fingerprint']]);
+            }
+        }
+        $db->exec('COMMIT');
+    }catch(Throwable $e){$db->exec('ROLLBACK');throw $e;}
+}
+function ctgi_is_points(array $g): bool {return in_array($g['type']??'',['Point','MultiPoint'],true);}
+function ctgi_promote_points(PDO $db,array $g,array $p,string $title,string $desc,string $actor,int $created): int {
+    if(!ctgi_is_points($g))return 0;
+    $positions=$g['type']==='Point'?[$g['coordinates']]:$g['coordinates'];
+    $props=array_change_key_case($p,CASE_LOWER);
+    $address=trim((string)($props['address']??$props['adresse']??''));
+    $commune=trim((string)($props['commune']??$props['ville']??$props['city']??''));
+    if($commune!=='' && stripos($address,$commune)===false)$address=trim($address.', '.$commune,', ');
+    $title=trim($title)!==''?trim($title):'Point importé';
+    $insert=$db->prepare('INSERT INTO panels(name,address,lat,lng,created_by,created,import_description) VALUES(?,?,?,?,?,?,?)');
+    $seen=[];$count=0;
+    foreach($positions as $i=>$pos){
+        $key=ctgi_encode($pos);if(isset($seen[$key]))continue;$seen[$key]=true;
+        $suffix=count($positions)>1?' ('.($i+1).'/'.count($positions).')':'';
+        $name=mb_strcut($title,0,120-strlen($suffix),'UTF-8').$suffix;
+        $insert->execute([$name,mb_strcut($address,0,200,'UTF-8'),$pos[1],$pos[0],$actor,$created,$desc]);
+        $count++;
+    }
+    return $count;
 }
 function ctgi_error(string $message): never { throw new InvalidArgumentException($message); }
 function ctgi_number($value): float {
@@ -184,18 +222,22 @@ function ctgi_save(PDO $db,array $data,string $nameKey,string $descKey,string $a
         if((int)$db->query('SELECT COUNT(*) FROM ct_geo_imports')->fetchColumn()+count($data['features'])>5000)ctgi_error('Limite de 5000 objets importés / Imported feature limit reached');
         $bytes=(int)$db->query('SELECT COALESCE(SUM(length(geometry)+length(properties)),0) FROM ct_geo_imports')->fetchColumn()+strlen(ctgi_encode($data['features']));
         if($bytes>10_000_000)ctgi_error('Limite de stockage des imports atteinte / Import storage limit reached');
-        $q=$db->prepare('INSERT INTO ct_geo_imports VALUES (?,?,?,?,?,?,?)');
+        $q=$db->prepare('INSERT INTO ct_geo_imports(fingerprint,geometry,properties,title,description,author,created,promoted) VALUES(?,?,?,?,?,?,?,?)');
+        $points=0;$layers=0;
         foreach($data['features'] as $f){
-            $p=$f['properties'];$g=$f['geometry'];
-            $q->execute([ctgi_fingerprint($g),ctgi_encode($g),ctgi_encode($p),substr($p[$nameKey]??'',0,200),substr($p[$descKey]??'',0,2000),$actor,time()]);
+            $p=$f['properties'];$g=$f['geometry'];$created=time();
+            $title=mb_strcut($p[$nameKey]??'',0,200,'UTF-8');$desc=mb_strcut($p[$descKey]??'',0,2000,'UTF-8');
+            $isPoint=ctgi_is_points($g);
+            $q->execute([ctgi_fingerprint($g),ctgi_encode($g),ctgi_encode($p),$title,$desc,$actor,$created,(int)$isPoint]);
+            if($isPoint)$points+=ctgi_promote_points($db,$g,$p,$title,$desc,$actor,$created);else $layers++;
         }
         audit($db,$actor,'Import cartographique',''.count($data['features']));
-        $db->exec('COMMIT');return ['added'=>count($data['features']),'duplicates'=>$data['duplicates']];
+        $db->exec('COMMIT');return ['added'=>count($data['features']),'points'=>$points,'layers'=>$layers,'duplicates'=>$data['duplicates']];
     }catch(Throwable $e){$db->exec('ROLLBACK');throw $e;}
 }
 function ctgi_collection(PDO $db): array {
     $features=[];
-    foreach($db->query('SELECT geometry, title, description FROM ct_geo_imports ORDER BY created') as $row){
+    foreach($db->query('SELECT geometry, title, description FROM ct_geo_imports WHERE promoted=0 ORDER BY created') as $row){
         $features[]=ctgi_feature(json_decode($row['geometry'],true),['title'=>$row['title'],'description'=>$row['description']]);
     }
     return ['type'=>'FeatureCollection','features'=>$features];
