@@ -1,6 +1,6 @@
 'use strict';
 // Reusable, non-persistent named-road selection; uses the existing vector tiles.
-// Mobile-friendly: touch events + larger hit area.
+// Select only a stationary, single-pointer tap; navigation must never select a road.
 (() => {
   const HIT='terrain-street-select-hit', SOURCE='terrain-street-selection', LINE='terrain-street-selected-line';
   const empty=()=>({type:'FeatureCollection',features:[]});
@@ -50,6 +50,13 @@
     if(controller)return controller;
     const button=document.getElementById('street-select'),info=document.getElementById('street-selection-info');
     let active=false,selected=null;
+    const canvas=map.getCanvas(), surface=map.getCanvasContainer();
+    const TAP_SLOP=8, TAP_DELAY=350;
+    let candidate=null,pending=null;
+    function cancelGesture(){
+      candidate=null;
+      if(pending!==null){clearTimeout(pending);pending=null;}
+    }
     const say=message=>{if(info){info.textContent=message;info.hidden=!message;}};
     function paint(){
       const src=map.getSource(SOURCE);
@@ -70,7 +77,7 @@
       }catch(e){/* style is not ready yet; idle/style.load will retry */}
     }
     function clear(){
-      selected=null;paint();window.dispatchEvent(new CustomEvent('terrain:street-cleared'));
+      cancelGesture();selected=null;paint();window.dispatchEvent(new CustomEvent('terrain:street-cleared'));
     }
     function setActive(value){
       if(active===Boolean(value))return;
@@ -106,13 +113,38 @@
       paint();say(ctT('Rue sélectionnée : ')+selected.name);
       window.dispatchEvent(new CustomEvent('terrain:street-selected',{detail:structuredClone(selected)}));
     }
-    map.on('click',handleSelect);
-    map.on('touchend',ev=>{
-      if(!active)return;
-      if(ev.originalEvent && ev.originalEvent.touches && ev.originalEvent.touches.length===0){
-        handleSelect(ev);
-      }
-    });
+    // Pointer events are shared by mouse and touch. Do not also select from
+    // click/touchend: browsers can synthesize a click after a touch gesture.
+    surface.addEventListener('pointerdown',ev=>{
+      cancelGesture();
+      if(!active||!ev.isPrimary||ev.button!==0||map.isMoving()||ev.target!==canvas)return;
+      candidate={id:ev.pointerId,x:ev.clientX,y:ev.clientY};
+    },true);
+    function moved(ev){
+      return Math.hypot(ev.clientX-candidate.x,ev.clientY-candidate.y)>TAP_SLOP;
+    }
+    surface.addEventListener('pointermove',ev=>{
+      if(candidate&&ev.pointerId===candidate.id&&moved(ev))cancelGesture();
+    },true);
+    surface.addEventListener('pointerup',ev=>{
+      if(!candidate||ev.pointerId!==candidate.id)return;
+      const valid=active&&!moved(ev)&&!map.isMoving()&&ev.target===canvas;
+      candidate=null;
+      if(!valid)return;
+      const rect=canvas.getBoundingClientRect();
+      const point={x:ev.clientX-rect.left,y:ev.clientY-rect.top};
+      // Wait for the second tap of a double-tap zoom or a deferred map gesture.
+      pending=setTimeout(()=>{
+        pending=null;
+        if(active&&!map.isMoving())handleSelect({point,lngLat:map.unproject([point.x,point.y])});
+      },TAP_DELAY);
+    },true);
+    surface.addEventListener('pointercancel',cancelGesture,true);
+    surface.addEventListener('pointerleave',()=>{if(candidate)cancelGesture();});
+    surface.addEventListener('wheel',cancelGesture,{capture:true,passive:true});
+    for(const event of ['movestart','dragstart','zoomstart','rotatestart','pitchstart','dblclick','remove']){
+      map.on(event,cancelGesture);
+    }
     controller={get active(){return active;},setActive,clear,getSelection:()=>selected?structuredClone(selected):null};
     return controller;
   }
